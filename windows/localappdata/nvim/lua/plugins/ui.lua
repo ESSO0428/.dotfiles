@@ -353,16 +353,8 @@ return {
           },
         },
         marks = {
-          Search = {
-            highlight = {
-              fg = "#ff0000",
-            },
-          },
-          Misc = {
-            highlight = {
-              fg = "#ffffff",
-            },
-          },
+          Search = { highlight = { fg = "yellow" } },
+          Misc = { highlight = { fg = "purple" } },
         },
       }
     end,
