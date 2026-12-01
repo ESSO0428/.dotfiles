@@ -47,7 +47,8 @@ set inccommand=split
 set laststatus=3
 set splitright
 set splitbelow
-set noequalalways
+" NOTE: 不設 noequalalways（與 Linux 相同用預設 equalalways）：noequalalways 讓每次 split 只切目前視窗，
+" 40 行高連續 4 次 split 就會 E36: Not enough room（equalalways 會重新平均分配，約 18 次）
 
 hi NonText ctermfg=gray guifg=#414348
 hi Visual cterm=reverse gui=reverse
