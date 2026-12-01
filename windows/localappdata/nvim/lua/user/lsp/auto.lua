@@ -70,86 +70,6 @@ local function get_server_config(server_name)
   return config
 end
 
--- HACK: [261201] Windows 仍在 Neovim 0.10 + mason-lspconfig v1 + 舊版 nvim-lspconfig，
--- 沒有 vim.lsp.config / vim.lsp.enable。以下 legacy_* 用 require("lspconfig")[name].setup()
--- 代替；遷移到 0.11（並更新 mason-lspconfig 至 v2）後，直接用 Linux 版 auto.lua 覆蓋本檔。
-local use_native_lsp = vim.fn.has "nvim-0.11" == 1 and type(vim.lsp.enable) == "function"
-local legacy_configs = {}
-
--- 0.11 的 vim.lsp.config 會自動合併 runtimepath 上的 lsp/<name>.lua（含 after/lsp/）；
--- 0.10 只能手動合併設定目錄下的檔案。root_dir 在 after/lsp/ 內是 0.11 的
--- (bufnr, on_dir) 簽名，舊版 lspconfig 不相容，因此捨棄，改用 lspconfig 預設值。
-local function legacy_runtime_config(server_name)
-  local merged = {}
-  local config_dir = vim.fs.normalize(vim.fn.stdpath "config"):lower()
-  for _, file in ipairs(vim.api.nvim_get_runtime_file("lsp/" .. server_name .. ".lua", true)) do
-    if vim.startswith(vim.fs.normalize(file):lower(), config_dir) then
-      local ok, cfg = pcall(dofile, file)
-      if ok and type(cfg) == "table" then
-        merged = vim.tbl_deep_extend("force", merged, cfg)
-      end
-    end
-  end
-  merged.root_dir = nil
-  return merged
-end
-
-local function legacy_configure(server_name, config)
-  local ok_lspconfig, lspconfig = pcall(require, "lspconfig")
-  if not ok_lspconfig then
-    return false, "nvim-lspconfig not available"
-  end
-  local ok_server, server = pcall(function()
-    return lspconfig[server_name]
-  end)
-  if not ok_server or type(server) ~= "table" or type(server.setup) ~= "function" then
-    return false, "unknown lspconfig server"
-  end
-
-  legacy_configs[server_name] = vim.tbl_deep_extend("force", legacy_runtime_config(server_name), config)
-  return true
-end
-
-local function legacy_cmd(server_name)
-  local cmd = vim.tbl_get(legacy_configs, server_name, "cmd")
-  if cmd ~= nil then
-    return cmd
-  end
-  local ok, server = pcall(function()
-    return require("lspconfig")[server_name]
-  end)
-  return ok and vim.tbl_get(server, "document_config", "default_config", "cmd") or nil
-end
-
-local function legacy_enable(server_name)
-  local lspconfig = require "lspconfig"
-  local config = legacy_configs[server_name] or {}
-  lspconfig[server_name].setup(config)
-
-  -- setup() 只會為「之後」的 FileType 建 autocmd，已開啟的 buffer 要手動 launch
-  -- （對應 0.11 vim.lsp.enable 會掛上既有 buffer 的行為）。
-  local filetypes = config.filetypes or lspconfig[server_name].filetypes or {}
-  for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
-    if
-      vim.api.nvim_buf_is_loaded(bufnr)
-      and vim.bo[bufnr].buftype == ""
-      and vim.tbl_contains(filetypes, vim.bo[bufnr].filetype)
-    then
-      lspconfig[server_name].launch(bufnr)
-    end
-  end
-end
-
-local function lspconfig_to_package()
-  -- mason-lspconfig v2
-  local ok_v2, mappings = pcall(require, "mason-lspconfig.mappings")
-  if ok_v2 and type(mappings.get_mason_map) == "function" then
-    return mappings.get_mason_map().lspconfig_to_package
-  end
-  -- mason-lspconfig v1
-  return require("mason-lspconfig.mappings.server").lspconfig_to_package
-end
-
 local function auto_install_excluded(server_name)
   local exclude = vim.tbl_get(Nvim, "builtin", "lsp", "automatic_installation", "exclude") or {}
   return vim.tbl_contains(exclude, server_name)
@@ -175,12 +95,7 @@ function M.configure_server(server_name)
     return not unsupported_servers[server_name]
   end
 
-  local ok, err
-  if use_native_lsp then
-    ok, err = pcall(vim.lsp.config, server_name, get_server_config(server_name))
-  else
-    ok, err = legacy_configure(server_name, get_server_config(server_name))
-  end
+  local ok, err = pcall(vim.lsp.config, server_name, get_server_config(server_name))
   if not ok then
     unsupported_servers[server_name] = err or true
     notify_once(("Skipping unsupported LSP server: %s"):format(server_name), vim.log.levels.WARN)
@@ -200,13 +115,8 @@ function M.enable_server(server_name)
     return false
   end
 
-  local cmd
-  if use_native_lsp then
-    local config = vim.lsp.config[server_name]
-    cmd = config and config.cmd or nil
-  else
-    cmd = legacy_cmd(server_name)
-  end
+  local config = vim.lsp.config[server_name]
+  local cmd = config and config.cmd or nil
   if type(cmd) == "string" and vim.fn.executable(cmd) ~= 1 then
     return false
   end
@@ -214,11 +124,7 @@ function M.enable_server(server_name)
     return false
   end
 
-  if use_native_lsp then
-    vim.lsp.enable(server_name)
-  else
-    legacy_enable(server_name)
-  end
+  vim.lsp.enable(server_name)
   enabled_servers[server_name] = true
   return true
 end
@@ -228,7 +134,8 @@ function M.ensure_server(server_name)
     return
   end
 
-  local pkg_name = lspconfig_to_package()[server_name]
+  local mappings = require("mason-lspconfig.mappings").get_mason_map()
+  local pkg_name = mappings.lspconfig_to_package[server_name]
   if not pkg_name then
     M.enable_server(server_name)
     return

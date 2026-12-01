@@ -53,7 +53,7 @@ hi NonText ctermfg=gray guifg=#414348
 hi Visual cterm=reverse gui=reverse
 augroup YankHighlight
   autocmd!
-  autocmd TextYankPost * silent! lua vim.highlight.on_yank({higroup="IncSearch", timeout=200})
+  autocmd TextYankPost * silent! lua vim.hl.on_yank({higroup="IncSearch", timeout=200})
 augroup END
 
 

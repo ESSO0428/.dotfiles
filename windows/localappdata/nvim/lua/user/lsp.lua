@@ -12,8 +12,7 @@ Nvim.builtin.lsp.automatic_installation = {
   exclude = {},
 }
 
-local hl = vim.hl or vim.highlight -- 0.10 只有 vim.highlight
-hl.priorities.semantic_tokens = 90
+vim.hl.priorities.semantic_tokens = 90
 vim.api.nvim_create_autocmd("LspTokenUpdate", {
   callback = function(args)
     if vim.bo[args.buf].filetype ~= "python" then
@@ -39,18 +38,6 @@ vim.api.nvim_create_autocmd("LspTokenUpdate", {
     end
   end,
 })
-
--- HACK: [261201] Neovim 0.10 沒有 vim.lsp.buf.hover({ border = ... })，以 handler 設定邊框；
--- 0.11 起 vim.lsp.with 已棄用，遷移後此段不再生效。
-if vim.fn.has "nvim-0.11" == 0 then
-  vim.lsp.handlers["textDocument/signatureHelp"] = vim.lsp.with(vim.lsp.handlers.signature_help, {
-    border = "rounded",
-    close_events = { "BufHidden", "InsertLeave" },
-  })
-  vim.lsp.handlers["textDocument/hover"] = vim.lsp.with(vim.lsp.handlers.hover, {
-    border = "rounded",
-  })
-end
 
 vim.diagnostic.config {
   float = { border = "rounded" },

@@ -3,7 +3,8 @@
 
 -- LSP
 Nvim.keys.normal_mode["<leader>gD"] = { vim.lsp.buf.declaration, { desc = "LSP: [G]oto [D]eclaration" } }
-Nvim.keys.normal_mode["gh"] = { vim.lsp.buf.hover, { desc = "LSP: documentation hover" } }
+Nvim.keys.normal_mode["gh"] =
+  { "<cmd>lua vim.lsp.buf.hover({ border = 'rounded' })<cr>", { desc = "LSP: documentation hover" } }
 
 -- Nvim.keys.normal_mode["gm"] = { vim.lsp.buf.signature_help, { desc = "LSP: signature help" } }
 
@@ -36,27 +37,21 @@ Nvim.keys.normal_mode["gl"] = {
 }
 
 -- Diagnostics
--- TODO: 遷移到 Neovim 0.11 後改用下方 vim.diagnostic.jump 版本（與 Linux 相同），
--- goto_prev / goto_next 在 0.11 已棄用。
-Nvim.keys.normal_mode["<"] =
-  { vim.diagnostic.goto_prev, { desc = "goto prev diagnostic", silent = true, nowait = true } }
-Nvim.keys.normal_mode[">"] =
-  { vim.diagnostic.goto_next, { desc = "goto next diagnostic", silent = true, nowait = true } }
--- local function diagnostic_jump(count)
---   vim.diagnostic.jump { count = count, float = true }
--- end
--- Nvim.keys.normal_mode["<"] = {
---   function()
---     diagnostic_jump(-1)
---   end,
---   { desc = "goto prev diagnostic", nowait = true },
--- }
--- Nvim.keys.normal_mode[">"] = {
---   function()
---     diagnostic_jump(1)
---   end,
---   { desc = "goto next diagnostic", nowait = true },
--- }
+local function diagnostic_jump(count)
+  vim.diagnostic.jump { count = count, float = true }
+end
+Nvim.keys.normal_mode["<"] = {
+  function()
+    diagnostic_jump(-1)
+  end,
+  { desc = "goto prev diagnostic", nowait = true },
+}
+Nvim.keys.normal_mode[">"] = {
+  function()
+    diagnostic_jump(1)
+  end,
+  { desc = "goto next diagnostic", nowait = true },
+}
 
 Nvim.keys.normal_mode["<leader>="] =
   { vim.lsp.buf.format, { desc = "Lsp Buffer Format", silent = true, nowait = true } }

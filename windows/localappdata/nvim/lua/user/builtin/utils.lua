@@ -640,8 +640,8 @@ function Nvim.MarkDownTool.open_link(mode)
     return text:match(pattern) ~= nil
   end
   -- Treesitter check if current node is a link
-  local ts_utils = require "nvim-treesitter.ts_utils"
-  local node = ts_utils.get_node_at_cursor()
+  -- nvim-treesitter main 已移除 ts_utils；link_text 在 markdown_inline 注入樹裡，所以不忽略 injections
+  local node = vim.treesitter.get_node { ignore_injections = false }
   local function get_node_text(node)
     local bufnr = vim.api.nvim_get_current_buf()
     return vim.treesitter.get_node_text(node, bufnr)
