@@ -1,7 +1,8 @@
 return {
   { -- Fuzzy Finder (files, lsp, etc)
     "nvim-telescope/telescope.nvim",
-    event = "VimEnter",
+    -- 與 Linux 相同用 VeryLazy：畫面出現後才載入，config 內的快捷鍵仍會隨之建立
+    event = "VeryLazy",
     branch = "0.1.x",
     dependencies = {
       "nvim-lua/plenary.nvim",
