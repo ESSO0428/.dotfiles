@@ -19,14 +19,15 @@
                Documents\PowerShell\*（不存在時才從範本複製）        copy once
   obsidian     OneDrive 的 remotely-save\Obsidian Vault\.obsidian.vimrc  copy
   im-select    ~/im-select.exe、C:\Windows\im-select.exe（需要系統管理員）  copy
-  defender     Microsoft Defender 排除清單（fzf 複選要排除的設定，目前只有 nvim）  需要系統管理員
+  defender     Microsoft Defender 排除清單（fzf 複選：nvim、obsidian、logseq）  需要系統管理員
 
   目標已存在、而且不是指向 repo 的檔案，預設先搬到 ~/.dotfiles-backup/<時間>/ 再連結（repo 版本優先）。
 
   defender 不是檔案：選了之後再用 fzf 複選要加進 Defender 排除清單的設定（需要系統管理員，會跳出 UAC）。
   Defender 每次開檔都會掃描，nvim 啟動要讀數百個小檔，沒排除時啟動約慢 10 倍。nvim 排除的是
   %LOCALAPPDATA%\nvim（含 junction 指向的 repo 目錄）、%LOCALAPPDATA%\nvim-data 兩個路徑，
-  以及 nvim.exe 這個處理程序（它開的所有檔案都不掃，包括專案檔；它叫起來的 git、rg、LSP 仍會掃）。
+  以及名為 nvim.exe 的處理程序（只寫檔名，任何位置的 nvim.exe 都算，含 bob 的轉發程式與各版本；
+  它開的所有檔案都不掃，包括專案檔；它叫起來的 git、rg、LSP 仍會掃）。
   排除會降低防護，所以 -All 和不帶 package 的非互動模式都不包含 defender，要明確指定。
 
   需要 PowerShell 7（pwsh）。建立 symlink 需要「開發人員模式」或系統管理員權限：
@@ -54,8 +55,6 @@ param(
   [switch]$Interactive,
   # 內部用：提權後的視窗只做 Defender 排除，格式 "nvim"（以逗號分隔）
   [string]$DefenderPlan = '',
-  # 內部用：提權前先解析好的 nvim.exe 路徑（UAC 若換成別的帳號，PATH 會不同）
-  [string]$NvimExe = '',
   # 測試用：改變目標位置
   [string]$HomeDir = $HOME,
   [string]$LocalAppData = $env:LOCALAPPDATA,
@@ -384,7 +383,7 @@ function Invoke-AgentsExtras($interactive) {
 # ---------------------------------------------------------------- Defender
 # Defender 即時掃描每開一個檔就檢查一次，nvim 啟動要讀數百個小檔（套件、runtime），沒排除時約慢 10 倍
 # 可排除的設定；新增時在這裡和 Get-DefenderTarget 各加一項
-$DefenderNames = @('nvim')
+$DefenderNames = @('nvim', 'obsidian', 'logseq')
 
 function Get-DefenderTarget($name) {
   switch ($name) {
@@ -395,13 +394,26 @@ function Get-DefenderTarget($name) {
         (Join-Path $Win 'localappdata\nvim'),
         (Join-Path $LocalAppData 'nvim-data')
       ) | ForEach-Object { [IO.Path]::GetFullPath($_) } | Select-Object -Unique
-      $exe = $NvimExe
-      if (-not $exe) {
-        $exe = (Get-Command nvim.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
-      }
       [pscustomobject]@{
         Name = 'nvim'; Desc = '設定、套件與 nvim.exe（它開的檔案都不掃，包括專案檔；git、rg、LSP 仍會掃）'
-        Paths = @($paths); Process = $exe
+        # 只寫檔名：涵蓋任何位置的 nvim.exe。bob 的 nvim-bin\nvim.exe 是轉發程式，真正的 nvim 在
+        # bob\<版本>\bin\nvim.exe，路徑隨版本改變；兩者檔名相同，只寫檔名才都排除得到
+        Paths = @($paths); Process = 'nvim.exe'
+      }
+    }
+    # Electron 應用程式：程式碼打包成少數大檔，啟動受影響小；主要加快開啟 vault／graph 時的索引（每個筆記與附件都會讀）。
+    # 只排除處理程序（子處理程序檔名相同，一併涵蓋），不排除 vault 路徑：排除路徑會讓所有程式（例如瀏覽器下載）
+    # 寫進 vault 的檔案都不掃。代價：附件（PDF、HTML）與社群外掛的 JS 在這些程式讀取時不掃
+    'obsidian' {
+      [pscustomobject]@{
+        Name = 'obsidian'; Desc = 'Obsidian.exe（加快大型 vault 的索引；它開的附件、外掛都不掃）'
+        Paths = @(); Process = 'Obsidian.exe'
+      }
+    }
+    'logseq' {
+      [pscustomobject]@{
+        Name = 'logseq'; Desc = 'Logseq.exe（加快大型 graph 的索引；它開的附件、外掛都不掃）'
+        Paths = @(); Process = 'Logseq.exe'
       }
     }
     default { throw "沒有可排除的設定：$name（可用：$($DefenderNames -join ', ')）" }
@@ -438,13 +450,12 @@ function Add-DefenderExclusion($names) {
       if ($pref.ExclusionPath -contains $p) { Write-Host "  ✔ 已排除路徑 $p"; continue }
       Invoke-Step "Defender 排除路徑 $p" { Add-MpPreference -ExclusionPath $p }
     }
-    if (-not $t.Process) { Write-Warning "找不到 $($t.Name) 的執行檔（不在 PATH），只排除路徑"; continue }
     if ($pref.ExclusionProcess -contains $t.Process) { Write-Host "  ✔ 已排除處理程序 $($t.Process)" }
     else { Invoke-Step "Defender 排除處理程序 $($t.Process)" { Add-MpPreference -ExclusionProcess $t.Process } }
   }
 }
 
-# 不是系統管理員時，在新視窗提權只做這件事（nvim.exe 路徑在提權前解析好再傳過去）
+# 不是系統管理員時，在新視窗提權只做這件事
 function Invoke-Defender($names) {
   Write-Host "== defender：$($names -join ', ')"
   foreach ($t in $names | ForEach-Object { Get-DefenderTarget $_ }) {
@@ -454,8 +465,6 @@ function Invoke-Defender($names) {
   if (Test-Admin) { Add-DefenderExclusion $names; return }
   if ($WhatIfPreference) { Write-Host '  （WhatIf：需要系統管理員，實際執行時會跳出 UAC）'; return }
   $argList = @('-NoProfile', '-File', $PSCommandPath, '-DefenderPlan', ($names -join ','), '-Elevated', '-LocalAppData', $LocalAppData)
-  $nvim = (Get-DefenderTarget 'nvim').Process
-  if ($nvim) { $argList += '-NvimExe', $nvim }
   $quoted = ($argList | ForEach-Object { if ($_ -match '^-\w+$') { $_ } else { '"' + $_ + '"' } }) -join ' '
   $pwsh = (Get-Process -Id $PID).Path
   if ($env:DOTFILES_ELEVATE_DRYRUN) { Write-Host "（DRYRUN）$pwsh $quoted"; return }

@@ -204,7 +204,7 @@ cd $HOME\.dotfiles
 | `documents` | `Documents\config.xlaunch`; PowerShell profile only if missing | symlink / copy once |
 | `obsidian`  | `OneDrive\應用程式\remotely-save\Obsidian Vault\.obsidian.vimrc` | copy |
 | `im-select` | `~\im-select.exe`, `C:\Windows\im-select.exe` (admin)    | copy      |
-| `defender`  | Microsoft Defender exclusions: pick with fzf (only `nvim`: its config, `nvim-data`, `nvim.exe`); see `windows/README.md` | Defender (admin) |
+| `defender`  | Microsoft Defender exclusions: pick with fzf (`nvim`: config, `nvim-data`, `nvim.exe`; `obsidian`, `logseq`: their `.exe` only); see `windows/README.md` | Defender (admin) |
 
 `windows/overrides/<package>/<path>` replaces a shared file on Windows only (currently unused).
 Claude's `settings.json` is shared, including its `rtk hook`: without `rtk` on Windows, Bash

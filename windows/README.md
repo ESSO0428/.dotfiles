@@ -44,8 +44,16 @@ The `defender` entry (last in the interactive package list; pick what to exclude
 `nvim` for now) or `.\install.ps1 defender` excludes, in an elevated window:
 
 - paths: `%LOCALAPPDATA%\nvim`, the repo directory its junction points to, `%LOCALAPPDATA%\nvim-data`
-- process: `nvim.exe` (resolved from `PATH`). Files it opens are not scanned, project files
-  included; tools it starts (git, rg, language servers) are separate processes and still are.
+- process: `nvim.exe` by file name only, so it covers bob's `nvim-bin\nvim.exe` proxy and the
+  real `bob\<version>\bin\nvim.exe` of every version (any process named `nvim.exe` matches).
+  Files it opens are not scanned, project files included; tools it starts (git, rg, language
+  servers) are separate processes and still are.
+
+`obsidian` and `logseq` add only the process (`Obsidian.exe`, `Logseq.exe`, by name, which also
+covers their Electron child processes), not the vault: excluding the vault path would skip every
+program writing into it. Their own startup is barely affected (bundled code); the gain is indexing
+a large vault or graph, which reads every note and attachment. Files they open (attachments,
+community plugin JS) are then not scanned, so add them only if indexing is noticeably slow.
 
 Exclusions lower protection. For project folders prefer a Windows 11 Dev Drive (Defender
 performance mode) over excluding them.
