@@ -40,8 +40,8 @@ junction (no admin needed).
 
 Real-time scanning checks every file on open, and Neovim reads hundreds of small files at startup
 (plugins, runtime), so without exclusions it starts about 10x slower (2.5 s vs 0.24 s measured).
-`.\install.ps1 -NvimDefender` (also offered after installing `nvim` interactively, default no)
-excludes, in an elevated window:
+The `defender` entry (last in the interactive package list; pick what to exclude with fzf, only
+`nvim` for now) or `.\install.ps1 defender` excludes, in an elevated window:
 
 - paths: `%LOCALAPPDATA%\nvim`, the repo directory its junction points to, `%LOCALAPPDATA%\nvim-data`
 - process: `nvim.exe` (resolved from `PATH`). Files it opens are not scanned, project files

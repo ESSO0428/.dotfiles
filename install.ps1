@@ -19,14 +19,15 @@
                Documents\PowerShell\*（不存在時才從範本複製）        copy once
   obsidian     OneDrive 的 remotely-save\Obsidian Vault\.obsidian.vimrc  copy
   im-select    ~/im-select.exe、C:\Windows\im-select.exe（需要系統管理員）  copy
+  defender     Microsoft Defender 排除清單（fzf 複選要排除的設定，目前只有 nvim）  需要系統管理員
 
   目標已存在、而且不是指向 repo 的檔案，預設先搬到 ~/.dotfiles-backup/<時間>/ 再連結（repo 版本優先）。
 
-  -NvimDefender：把 nvim 加進 Microsoft Defender 的排除清單（需要系統管理員，會跳出 UAC）。
-  Defender 每次開檔都會掃描，nvim 啟動要讀數百個小檔，沒排除時啟動約慢 10 倍。排除的是
+  defender 不是檔案：選了之後再用 fzf 複選要加進 Defender 排除清單的設定（需要系統管理員，會跳出 UAC）。
+  Defender 每次開檔都會掃描，nvim 啟動要讀數百個小檔，沒排除時啟動約慢 10 倍。nvim 排除的是
   %LOCALAPPDATA%\nvim（含 junction 指向的 repo 目錄）、%LOCALAPPDATA%\nvim-data 兩個路徑，
   以及 nvim.exe 這個處理程序（它開的所有檔案都不掃，包括專案檔；它叫起來的 git、rg、LSP 仍會掃）。
-  互動模式裝了 nvim 之後也會詢問（預設不加）。
+  排除會降低防護，所以 -All 和不帶 package 的非互動模式都不包含 defender，要明確指定。
 
   需要 PowerShell 7（pwsh）。建立 symlink 需要「開發人員模式」或系統管理員權限：
   兩者都沒有時（或要複製 im-select.exe 到 C:\Windows 時），會詢問是否以系統管理員身分在新視窗
@@ -40,7 +41,7 @@
   .\install.ps1 -All                 # 不詢問，全部 package，以 repo 為準
   .\install.ps1 claude nvim          # 不詢問，只處理指定 package
   .\install.ps1 -Adopt pi            # 以這台的版本為準，收進 repo（之後用 git diff 檢查）
-  .\install.ps1 -NvimDefender        # 只把 nvim 加進 Defender 排除清單
+  .\install.ps1 defender            # 不詢問，把所有可排除的設定加進 Defender 排除清單
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
@@ -51,8 +52,8 @@ param(
   [switch]$Status,
   # 強制互動模式（自動判斷失準時用，例如從 WSL 呼叫 pwsh.exe）
   [switch]$Interactive,
-  # 把 nvim 加進 Defender 排除清單（只做這件事，不處理 package）
-  [switch]$NvimDefender,
+  # 內部用：提權後的視窗只做 Defender 排除，格式 "nvim"（以逗號分隔）
+  [string]$DefenderPlan = '',
   # 內部用：提權前先解析好的 nvim.exe 路徑（UAC 若換成別的帳號，PATH 會不同）
   [string]$NvimExe = '',
   # 測試用：改變目標位置
@@ -74,7 +75,9 @@ $Win = Join-Path $Repo 'windows'
 $Backup = Join-Path $HomeDir ".dotfiles-backup\$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 $Cmdlet = $PSCmdlet
 
-$AllPackages = 'claude', 'opencode', 'pi', 'agents', 'herdr', 'vimrc', 'nvim', 'documents', 'obsidian', 'im-select'
+$AllPackages = 'claude', 'opencode', 'pi', 'agents', 'herdr', 'vimrc', 'nvim', 'documents', 'obsidian', 'im-select', 'defender'
+# defender 會降低防護，-All 和不帶 package 的非互動模式不包含它
+$DefaultPackages = @($AllPackages | Where-Object { $_ -ne 'defender' })
 $Desc = @{
   'claude'    = 'Claude Code 設定、agents、commands'
   'opencode'  = 'opencode 設定、tui、quota'
@@ -86,6 +89,7 @@ $Desc = @{
   'documents' = 'config.xlaunch、PowerShell profile（只在不存在時複製）'
   'obsidian'  = '.obsidian.vimrc（複製到 OneDrive 的 Obsidian Vault）'
   'im-select' = 'im-select.exe（複製到家目錄與 C:\Windows）'
+  'defender'  = 'Microsoft Defender 排除清單（選要排除的設定，需要 UAC）'
 }
 
 # symlink 不能指向 \\wsl.localhost：WSL 沒開時 Windows 程式就讀不到
@@ -229,6 +233,15 @@ $Mark = @{ linked = '✔ 已連結'; new = '＋ 新增  '; same = '＝ 相同  '
 
 function Show-Status($pkg) {
   Write-Host "== ${pkg}：$($Desc[$pkg])"
+  if ($pkg -eq 'defender') {
+    foreach ($t in $DefenderNames | ForEach-Object { Get-DefenderTarget $_ }) {
+      Write-Host "  $($t.Name)：$($t.Desc)"
+      $t.Paths | ForEach-Object { Write-Host "    路徑      $_" }
+      if ($t.Process) { Write-Host "    處理程序  $($t.Process)" }
+    }
+    Write-Host '  （是否已排除要系統管理員才查得到；重複加入會自動略過）'
+    return
+  }
   foreach ($e in Get-Entries $pkg) {
     $state = Get-State $e
     $note = switch ($e.Kind) {
@@ -239,6 +252,7 @@ function Show-Status($pkg) {
 }
 
 function Get-Summary($pkg) {
+  if ($pkg -eq 'defender') { return '{0,-10} {1}' -f $pkg, $Desc[$pkg] }
   $c = @{ linked = 0; new = 0; same = 0; differ = 0; local = 0 }
   foreach ($e in Get-Entries $pkg) { $c[(Get-State $e)]++ }
   '{0,-10} 已連結 {1,-3} 新增 {2,-3} 相同 {3,-3} 不同 {4,-3} {5}' -f $pkg, $c.linked, $c.new, $c.same, $c.differ, $Desc[$pkg]
@@ -369,22 +383,49 @@ function Invoke-AgentsExtras($interactive) {
 
 # ---------------------------------------------------------------- Defender
 # Defender 即時掃描每開一個檔就檢查一次，nvim 啟動要讀數百個小檔（套件、runtime），沒排除時約慢 10 倍
-function Get-NvimDefenderTargets {
-  $paths = @(
-    (Join-Path $LocalAppData 'nvim'),
-    # %LOCALAPPDATA%\nvim 是指向 repo 的 junction；不確定 Defender 比對哪一個路徑，兩個都排除
-    (Join-Path $Win 'localappdata\nvim'),
-    (Join-Path $LocalAppData 'nvim-data')
-  ) | ForEach-Object { [IO.Path]::GetFullPath($_) } | Select-Object -Unique
-  $exe = $NvimExe
-  if (-not $exe) {
-    $exe = (Get-Command nvim.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+# 可排除的設定；新增時在這裡和 Get-DefenderTarget 各加一項
+$DefenderNames = @('nvim')
+
+function Get-DefenderTarget($name) {
+  switch ($name) {
+    'nvim' {
+      $paths = @(
+        (Join-Path $LocalAppData 'nvim'),
+        # %LOCALAPPDATA%\nvim 是指向 repo 的 junction；不確定 Defender 比對哪一個路徑，兩個都排除
+        (Join-Path $Win 'localappdata\nvim'),
+        (Join-Path $LocalAppData 'nvim-data')
+      ) | ForEach-Object { [IO.Path]::GetFullPath($_) } | Select-Object -Unique
+      $exe = $NvimExe
+      if (-not $exe) {
+        $exe = (Get-Command nvim.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+      }
+      [pscustomobject]@{
+        Name = 'nvim'; Desc = '設定、套件與 nvim.exe（它開的檔案都不掃，包括專案檔；git、rg、LSP 仍會掃）'
+        Paths = @($paths); Process = $exe
+      }
+    }
+    default { throw "沒有可排除的設定：$name（可用：$($DefenderNames -join ', ')）" }
   }
-  [pscustomobject]@{ Paths = @($paths); Process = $exe }
+}
+
+# fzf 複選要排除的設定（和 sync-skills 一樣）；沒有 fzf 時用編號選
+function Select-DefenderTargets {
+  $targets = @($DefenderNames | ForEach-Object { Get-DefenderTarget $_ })
+  if (Get-Command fzf -ErrorAction SilentlyContinue) {
+    $picked = $targets | ForEach-Object { '{0,-8} {1}' -f $_.Name, $_.Desc } |
+      fzf --multi --reverse --height=40% --prompt='defender> ' `
+        --header="要加進 Microsoft Defender 排除清單的設定（排除的檔案不會被掃描）`nTab 勾選（可複選）、Ctrl-A 全選、Enter 確認、Esc 取消" `
+        --bind=ctrl-a:select-all
+    return @($picked | ForEach-Object { ($_ -split '\s+')[0] } | Where-Object { $_ -in $DefenderNames })
+  }
+  for ($i = 0; $i -lt $targets.Count; $i++) { Write-Host (' {0}) {1,-8} {2}' -f ($i + 1), $targets[$i].Name, $targets[$i].Desc) }
+  $in = Read-Host '輸入要排除的編號（可多個，以空白分隔），Enter 取消'
+  return @($in -split '\s+' | Where-Object { $_ -match '^\d+$' -and [int]$_ -ge 1 -and [int]$_ -le $targets.Count } |
+    ForEach-Object { $targets[[int]$_ - 1].Name } | Select-Object -Unique)
 }
 
 # 必須在系統管理員視窗執行：一般使用者讀不到排除清單，也不能新增
-function Add-NvimDefenderExclusion($targets) {
+function Add-DefenderExclusion($names) {
   if (-not (Get-Command Add-MpPreference -ErrorAction SilentlyContinue)) {
     Write-Warning '找不到 Add-MpPreference（這台沒有 Microsoft Defender 模組），略過'
     return
@@ -392,41 +433,33 @@ function Add-NvimDefenderExclusion($targets) {
   # Defender 被第三方防毒接手停用時會失敗
   try { $pref = Get-MpPreference -ErrorAction Stop }
   catch { Write-Warning "讀不到 Defender 設定（$($_.Exception.Message)），略過"; return }
-  foreach ($p in $targets.Paths) {
-    if ($pref.ExclusionPath -contains $p) { Write-Host "  ✔ 已排除路徑 $p"; continue }
-    Invoke-Step "Defender 排除路徑 $p" { Add-MpPreference -ExclusionPath $p }
-  }
-  if ($targets.Process) {
-    if ($pref.ExclusionProcess -contains $targets.Process) { Write-Host "  ✔ 已排除處理程序 $($targets.Process)" }
-    else { Invoke-Step "Defender 排除處理程序 $($targets.Process)" { Add-MpPreference -ExclusionProcess $targets.Process } }
+  foreach ($t in $names | ForEach-Object { Get-DefenderTarget $_ }) {
+    foreach ($p in $t.Paths) {
+      if ($pref.ExclusionPath -contains $p) { Write-Host "  ✔ 已排除路徑 $p"; continue }
+      Invoke-Step "Defender 排除路徑 $p" { Add-MpPreference -ExclusionPath $p }
+    }
+    if (-not $t.Process) { Write-Warning "找不到 $($t.Name) 的執行檔（不在 PATH），只排除路徑"; continue }
+    if ($pref.ExclusionProcess -contains $t.Process) { Write-Host "  ✔ 已排除處理程序 $($t.Process)" }
+    else { Invoke-Step "Defender 排除處理程序 $($t.Process)" { Add-MpPreference -ExclusionProcess $t.Process } }
   }
 }
 
 # 不是系統管理員時，在新視窗提權只做這件事（nvim.exe 路徑在提權前解析好再傳過去）
-function Invoke-NvimDefender {
-  $targets = Get-NvimDefenderTargets
-  Write-Host '== nvim：Microsoft Defender 排除清單'
-  $targets.Paths | ForEach-Object { Write-Host "  路徑      $_" }
-  if ($targets.Process) {
-    Write-Host "  處理程序  $($targets.Process)（它開的所有檔案都不掃描，包括專案檔；它叫起來的 git、rg、LSP 仍會掃）"
-  } else {
-    Write-Warning '找不到 nvim.exe（不在 PATH），只排除路徑'
+function Invoke-Defender($names) {
+  Write-Host "== defender：$($names -join ', ')"
+  foreach ($t in $names | ForEach-Object { Get-DefenderTarget $_ }) {
+    $t.Paths | ForEach-Object { Write-Host "  路徑      $_" }
+    if ($t.Process) { Write-Host "  處理程序  $($t.Process)" }
   }
-  if (Test-Admin) { Add-NvimDefenderExclusion $targets; return }
+  if (Test-Admin) { Add-DefenderExclusion $names; return }
   if ($WhatIfPreference) { Write-Host '  （WhatIf：需要系統管理員，實際執行時會跳出 UAC）'; return }
-  $argList = @('-NoProfile', '-File', $PSCommandPath, '-NvimDefender', '-Elevated', '-LocalAppData', $LocalAppData)
-  if ($targets.Process) { $argList += '-NvimExe', $targets.Process }
+  $argList = @('-NoProfile', '-File', $PSCommandPath, '-DefenderPlan', ($names -join ','), '-Elevated', '-LocalAppData', $LocalAppData)
+  $nvim = (Get-DefenderTarget 'nvim').Process
+  if ($nvim) { $argList += '-NvimExe', $nvim }
   $quoted = ($argList | ForEach-Object { if ($_ -match '^-\w+$') { $_ } else { '"' + $_ + '"' } }) -join ' '
   $pwsh = (Get-Process -Id $PID).Path
   if ($env:DOTFILES_ELEVATE_DRYRUN) { Write-Host "（DRYRUN）$pwsh $quoted"; return }
   Start-Process -FilePath $pwsh -ArgumentList $quoted -Verb RunAs -Wait -WorkingDirectory $Repo
-}
-
-# 互動模式裝了 nvim 之後詢問；排除會降低防護，所以預設不加
-function Request-NvimDefender {
-  Write-Host ''
-  $ans = Read-Host '要把 nvim 加進 Defender 排除清單嗎？啟動會快很多，但排除的檔案不會被掃描（需要 UAC）(y/N)'
-  if ($ans -and $ans.Trim().ToLower() -eq 'y') { Invoke-NvimDefender }
 }
 
 # ---------------------------------------------------------------- 互動
@@ -495,8 +528,11 @@ if ($Status) {
   return
 }
 
-if ($NvimDefender) {
-  Invoke-NvimDefender
+if ($DefenderPlan) {
+  # 提權後接續執行：只做 Defender 排除
+  $names = @($DefenderPlan -split ',' | Where-Object { $_ })
+  $names | ForEach-Object { if ($_ -notin $DefenderNames) { throw "無法解析 -DefenderPlan：$_" } }
+  Add-DefenderExclusion $names
   if ($Elevated) { Read-Host '按 Enter 關閉這個系統管理員視窗' | Out-Null }
   return
 }
@@ -514,23 +550,37 @@ if ($Plan) {
 } elseif ($interactive) {
   $Packages = @(Select-Packages)
   if (-not $Packages) { Write-Host '沒有選擇任何 package'; return }
-  foreach ($p in $Packages) { $mode[$p] = Select-Mode $p }
+  foreach ($p in $Packages) {
+    if ($p -eq 'defender') {
+      $defenderNames = @(Select-DefenderTargets)
+      $mode[$p] = if ($defenderNames) { 'repo' } else { 'skip' }
+    } else {
+      $mode[$p] = Select-Mode $p
+    }
+  }
   Write-Host ''
   Write-Host '即將執行：'
   foreach ($p in $Packages) {
     $text = @{ repo = '以 repo 為準'; adopt = '以這台為準（收進 repo，之後 git diff 檢查）'; skip = '跳過' }[$mode[$p]]
+    if ($p -eq 'defender' -and $mode[$p] -ne 'skip') { $text = "加進 Defender 排除清單：$($defenderNames -join ', ')（需要 UAC）" }
     Write-Host "  ${p}：$text"
   }
   if ($WhatIfPreference) { Write-Host '  （WhatIf：只顯示，不會變更）' }
   $ok = Read-Host '確認執行？(Y/n)'
   if ($ok -and $ok.Trim().ToLower() -ne 'y') { Write-Host '已取消'; return }
 } else {
-  if (-not $Packages) { $Packages = $AllPackages }
+  if (-not $Packages) { $Packages = $DefaultPackages }
   foreach ($p in $Packages) {
     if ($p -notin $AllPackages) { throw "沒有 package：$p（可用：$($AllPackages -join ', ')）" }
     $mode[$p] = if ($Adopt) { 'adopt' } else { 'repo' }
   }
+  # 非互動指定 defender：排除所有可排除的設定
+  if ('defender' -in $Packages) { $defenderNames = $DefenderNames }
 }
+
+# defender 不是檔案，不走下面的連結流程，最後另外處理
+$doDefender = 'defender' -in $Packages -and $mode['defender'] -ne 'skip' -and -not $Plan
+$Packages = @($Packages | Where-Object { $_ -ne 'defender' })
 
 $work = @($Packages | Where-Object { $mode[$_] -ne 'skip' })
 $entries = @($work | ForEach-Object { Get-Entries $_ })
@@ -552,7 +602,7 @@ if (($symlinkBlocked -or $adminMissing) -and -not $WhatIfPreference -and -not $E
     Write-Host '系統管理員視窗已結束，目前狀態：'
     foreach ($p in $work) { Write-Host "  $(Get-Summary $p)" }
     if ('agents' -in $work) { Invoke-AgentsExtras $interactive }
-    if ('nvim' -in $work -and $interactive) { Request-NvimDefender }
+    if ($doDefender) { Invoke-Defender $defenderNames }
     return
   }
   if ($symlinkBlocked) { throw '沒有建立 symlink 的權限，已停止（沒有做任何改動）' }
@@ -573,6 +623,6 @@ if ('claude' -in $work -and -not (Get-Command rtk -ErrorAction SilentlyContinue)
   Write-Warning '這台沒有 rtk：Claude 每次執行 Bash 都會顯示 rtk hook 的錯誤（指令仍會執行）。請安裝 rtk。'
 }
 if ('agents' -in $work -and -not $Elevated) { Invoke-AgentsExtras $interactive }
-if ('nvim' -in $work -and $interactive -and -not $Elevated) { Request-NvimDefender }
+if ($doDefender) { Invoke-Defender $defenderNames }
 Write-Host '完成'
 if ($Elevated) { Read-Host '按 Enter 關閉這個系統管理員視窗' | Out-Null }

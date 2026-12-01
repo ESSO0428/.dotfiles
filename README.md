@@ -189,7 +189,7 @@ cd $HOME\.dotfiles
 .\install.ps1 -WhatIf      # preview
 .\install.ps1              # interactive, same flow as install.sh (-Interactive to force it)
 .\install.ps1 -Status      # each target's state
-.\install.ps1 -NvimDefender  # add nvim to Microsoft Defender exclusions (UAC)
+.\install.ps1 defender    # add nvim to Microsoft Defender exclusions (UAC); never part of -All
 ```
 
 | package     | target                                                    | how       |
@@ -204,6 +204,7 @@ cd $HOME\.dotfiles
 | `documents` | `Documents\config.xlaunch`; PowerShell profile only if missing | symlink / copy once |
 | `obsidian`  | `OneDrive\應用程式\remotely-save\Obsidian Vault\.obsidian.vimrc` | copy |
 | `im-select` | `~\im-select.exe`, `C:\Windows\im-select.exe` (admin)    | copy      |
+| `defender`  | Microsoft Defender exclusions: pick with fzf (only `nvim`: its config, `nvim-data`, `nvim.exe`); see `windows/README.md` | Defender (admin) |
 
 `windows/overrides/<package>/<path>` replaces a shared file on Windows only (currently unused).
 Claude's `settings.json` is shared, including its `rtk hook`: without `rtk` on Windows, Bash
