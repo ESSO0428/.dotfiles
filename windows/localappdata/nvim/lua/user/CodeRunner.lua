@@ -158,4 +158,4 @@ vim.api.nvim_create_user_command("ToggleSassWatch", toggle_sass_auto_compile, {}
 
 -- 创建一个 Neovim 命令来调用这个函数
 vim.api.nvim_create_user_command("CodeRunner", code_runner, {})
-Nvim.keys.normal_mode["<leader>rr"] = { "<cmd>CodeRunner<cr>", desc = "CodeRunner" }
+Nvim.keys.normal_mode["<leader>rr"] = { "<cmd>CodeRunner<cr>", { desc = "CodeRunner" } }
