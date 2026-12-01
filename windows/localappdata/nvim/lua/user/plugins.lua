@@ -60,7 +60,12 @@ local plugins = {
 
   { -- Useful plugin to show you pending keybinds.
     "folke/which-key.nvim",
-    event = "VimEnter", -- Sets the loading event to 'VimEnter'
+    event = "VeryLazy", -- 與 Linux 相同
+    config = function(_, opts)
+      local wk = require "which-key"
+      wk.setup(opts)
+      require("user.builtin.which-key").load(Nvim.which_key)
+    end,
     opts = {
       icons = {
         -- set icon mappings to true if you have a Nerd Font

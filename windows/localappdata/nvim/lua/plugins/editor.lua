@@ -1,8 +1,18 @@
 return {
-  { "tpope/vim-surround" },
-  { "dhruvasagar/vim-table-mode" },
+  {
+    "tpope/vim-surround",
+    event = "VeryLazy",
+  },
+  {
+    "dhruvasagar/vim-table-mode",
+    cmd = { "TableModeToggle" },
+    keys = {
+      { "<leader>tm", "<cmd>TableModeToggle<cr>", desc = "Toggle table mode" },
+    },
+  },
   {
     "rhysd/clever-f.vim",
+    event = "VeryLazy",
     config = function()
       vim.keymap.set("n", ";", "<Plug>(clever-f-repeat-forward)", {})
       vim.keymap.set("n", ",", "<Plug>(clever-f-repeat-back)", {})

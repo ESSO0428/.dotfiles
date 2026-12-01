@@ -4,6 +4,15 @@ return {
     "ESSO0428/vim-fugitive",
     cmd = { "Git", "G", "Gdiffsplit", "Gread", "Gwrite", "Gstatus" },
   },
-  { "rbong/vim-flog" },
-  { "sindrets/diffview.nvim" },
+  {
+    "rbong/vim-flog",
+    dependencies = {
+      "ESSO0428/vim-fugitive",
+    },
+    cmd = { "Flog", "Floggit", "Flogsplit" },
+  },
+  {
+    "sindrets/diffview.nvim",
+    cmd = { "DiffviewOpen", "DiffviewClose", "DiffviewFileHistory" },
+  },
 }
