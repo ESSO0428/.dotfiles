@@ -426,6 +426,8 @@ local settings = {
 }
 
 require("lazy").setup(plugins, settings)
+-- 與 Linux 相同：lazy 載入完（含 tokyonight）再套 lunar 的高亮
+require("user.core.lunar").setup()
 
 -- NOTE: Here is rebinded keymaps for lazy.nvim
 -- use require cover, because lunarvim not builtin it's keymaps
@@ -458,25 +460,3 @@ require("lazy.view.config").commands.log = {
   key_plugin = "o",
   plugins = true,
 }
-
-local function set_if_command_exists(cmd, value)
-  pcall(vim.cmd, cmd .. " " .. value)
-end
-set_if_command_exists("GuiWindowOpacity", "0.85")
-
-local transparent_highlights = {
-  "Normal",
-  "NormalNC",
-  "LineNr",
-  "Folded",
-  "NonText",
-  "SpecialKey",
-  "VertSplit",
-  "SignColumn",
-  "EndOfBuffer",
-  "TablineFill", -- this might be preference
-}
-
-for _, hl in ipairs(transparent_highlights) do
-  vim.cmd.highlight(hl .. " guibg=NONE ctermbg=NONE")
-end
