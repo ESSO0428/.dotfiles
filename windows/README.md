@@ -36,6 +36,20 @@ windows/
 Windows is slower, so it keeps fewer plugins. `install.ps1` links the whole directory with a
 junction (no admin needed).
 
+### Microsoft Defender
+
+Real-time scanning checks every file on open, and Neovim reads hundreds of small files at startup
+(plugins, runtime), so without exclusions it starts about 10x slower (2.5 s vs 0.24 s measured).
+`.\install.ps1 -NvimDefender` (also offered after installing `nvim` interactively, default no)
+excludes, in an elevated window:
+
+- paths: `%LOCALAPPDATA%\nvim`, the repo directory its junction points to, `%LOCALAPPDATA%\nvim-data`
+- process: `nvim.exe` (resolved from `PATH`). Files it opens are not scanned, project files
+  included; tools it starts (git, rg, language servers) are separate processes and still are.
+
+Exclusions lower protection. For project folders prefer a Windows 11 Dev Drive (Defender
+performance mode) over excluding them.
+
 ### Neovim Qt
 
 Right-click menu: import `Nvim-QT-Right-Click.reg` (double-click it, needs admin). It points to

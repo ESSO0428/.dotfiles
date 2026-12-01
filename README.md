@@ -189,6 +189,7 @@ cd $HOME\.dotfiles
 .\install.ps1 -WhatIf      # preview
 .\install.ps1              # interactive, same flow as install.sh (-Interactive to force it)
 .\install.ps1 -Status      # each target's state
+.\install.ps1 -NvimDefender  # add nvim to Microsoft Defender exclusions (UAC)
 ```
 
 | package     | target                                                    | how       |

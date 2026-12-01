@@ -22,6 +22,12 @@
 
   目標已存在、而且不是指向 repo 的檔案，預設先搬到 ~/.dotfiles-backup/<時間>/ 再連結（repo 版本優先）。
 
+  -NvimDefender：把 nvim 加進 Microsoft Defender 的排除清單（需要系統管理員，會跳出 UAC）。
+  Defender 每次開檔都會掃描，nvim 啟動要讀數百個小檔，沒排除時啟動約慢 10 倍。排除的是
+  %LOCALAPPDATA%\nvim（含 junction 指向的 repo 目錄）、%LOCALAPPDATA%\nvim-data 兩個路徑，
+  以及 nvim.exe 這個處理程序（它開的所有檔案都不掃，包括專案檔；它叫起來的 git、rg、LSP 仍會掃）。
+  互動模式裝了 nvim 之後也會詢問（預設不加）。
+
   需要 PowerShell 7（pwsh）。建立 symlink 需要「開發人員模式」或系統管理員權限：
   兩者都沒有時（或要複製 im-select.exe 到 C:\Windows 時），會詢問是否以系統管理員身分在新視窗
   繼續（跳出 UAC）。提權後仍是同一個帳號；目標路徑會在提權前決定好再傳過去。
@@ -34,6 +40,7 @@
   .\install.ps1 -All                 # 不詢問，全部 package，以 repo 為準
   .\install.ps1 claude nvim          # 不詢問，只處理指定 package
   .\install.ps1 -Adopt pi            # 以這台的版本為準，收進 repo（之後用 git diff 檢查）
+  .\install.ps1 -NvimDefender        # 只把 nvim 加進 Defender 排除清單
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
@@ -44,6 +51,10 @@ param(
   [switch]$Status,
   # 強制互動模式（自動判斷失準時用，例如從 WSL 呼叫 pwsh.exe）
   [switch]$Interactive,
+  # 把 nvim 加進 Defender 排除清單（只做這件事，不處理 package）
+  [switch]$NvimDefender,
+  # 內部用：提權前先解析好的 nvim.exe 路徑（UAC 若換成別的帳號，PATH 會不同）
+  [string]$NvimExe = '',
   # 測試用：改變目標位置
   [string]$HomeDir = $HOME,
   [string]$LocalAppData = $env:LOCALAPPDATA,
@@ -356,6 +367,68 @@ function Invoke-AgentsExtras($interactive) {
   else { & $sync -Install -HomeDir $HomeDir -WhatIf:$WhatIfPreference }
 }
 
+# ---------------------------------------------------------------- Defender
+# Defender 即時掃描每開一個檔就檢查一次，nvim 啟動要讀數百個小檔（套件、runtime），沒排除時約慢 10 倍
+function Get-NvimDefenderTargets {
+  $paths = @(
+    (Join-Path $LocalAppData 'nvim'),
+    # %LOCALAPPDATA%\nvim 是指向 repo 的 junction；不確定 Defender 比對哪一個路徑，兩個都排除
+    (Join-Path $Win 'localappdata\nvim'),
+    (Join-Path $LocalAppData 'nvim-data')
+  ) | ForEach-Object { [IO.Path]::GetFullPath($_) } | Select-Object -Unique
+  $exe = $NvimExe
+  if (-not $exe) {
+    $exe = (Get-Command nvim.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+  }
+  [pscustomobject]@{ Paths = @($paths); Process = $exe }
+}
+
+# 必須在系統管理員視窗執行：一般使用者讀不到排除清單，也不能新增
+function Add-NvimDefenderExclusion($targets) {
+  if (-not (Get-Command Add-MpPreference -ErrorAction SilentlyContinue)) {
+    Write-Warning '找不到 Add-MpPreference（這台沒有 Microsoft Defender 模組），略過'
+    return
+  }
+  # Defender 被第三方防毒接手停用時會失敗
+  try { $pref = Get-MpPreference -ErrorAction Stop }
+  catch { Write-Warning "讀不到 Defender 設定（$($_.Exception.Message)），略過"; return }
+  foreach ($p in $targets.Paths) {
+    if ($pref.ExclusionPath -contains $p) { Write-Host "  ✔ 已排除路徑 $p"; continue }
+    Invoke-Step "Defender 排除路徑 $p" { Add-MpPreference -ExclusionPath $p }
+  }
+  if ($targets.Process) {
+    if ($pref.ExclusionProcess -contains $targets.Process) { Write-Host "  ✔ 已排除處理程序 $($targets.Process)" }
+    else { Invoke-Step "Defender 排除處理程序 $($targets.Process)" { Add-MpPreference -ExclusionProcess $targets.Process } }
+  }
+}
+
+# 不是系統管理員時，在新視窗提權只做這件事（nvim.exe 路徑在提權前解析好再傳過去）
+function Invoke-NvimDefender {
+  $targets = Get-NvimDefenderTargets
+  Write-Host '== nvim：Microsoft Defender 排除清單'
+  $targets.Paths | ForEach-Object { Write-Host "  路徑      $_" }
+  if ($targets.Process) {
+    Write-Host "  處理程序  $($targets.Process)（它開的所有檔案都不掃描，包括專案檔；它叫起來的 git、rg、LSP 仍會掃）"
+  } else {
+    Write-Warning '找不到 nvim.exe（不在 PATH），只排除路徑'
+  }
+  if (Test-Admin) { Add-NvimDefenderExclusion $targets; return }
+  if ($WhatIfPreference) { Write-Host '  （WhatIf：需要系統管理員，實際執行時會跳出 UAC）'; return }
+  $argList = @('-NoProfile', '-File', $PSCommandPath, '-NvimDefender', '-Elevated', '-LocalAppData', $LocalAppData)
+  if ($targets.Process) { $argList += '-NvimExe', $targets.Process }
+  $quoted = ($argList | ForEach-Object { if ($_ -match '^-\w+$') { $_ } else { '"' + $_ + '"' } }) -join ' '
+  $pwsh = (Get-Process -Id $PID).Path
+  if ($env:DOTFILES_ELEVATE_DRYRUN) { Write-Host "（DRYRUN）$pwsh $quoted"; return }
+  Start-Process -FilePath $pwsh -ArgumentList $quoted -Verb RunAs -Wait -WorkingDirectory $Repo
+}
+
+# 互動模式裝了 nvim 之後詢問；排除會降低防護，所以預設不加
+function Request-NvimDefender {
+  Write-Host ''
+  $ans = Read-Host '要把 nvim 加進 Defender 排除清單嗎？啟動會快很多，但排除的檔案不會被掃描（需要 UAC）(y/N)'
+  if ($ans -and $ans.Trim().ToLower() -eq 'y') { Invoke-NvimDefender }
+}
+
 # ---------------------------------------------------------------- 互動
 function Select-Packages {
   # 有 fzf：複選，右側預覽每個檔案的狀態（和 install.sh 一樣）
@@ -422,6 +495,12 @@ if ($Status) {
   return
 }
 
+if ($NvimDefender) {
+  Invoke-NvimDefender
+  if ($Elevated) { Read-Host '按 Enter 關閉這個系統管理員視窗' | Out-Null }
+  return
+}
+
 $interactive = -not $Plan -and ($Interactive -or (-not ($Packages -or $All -or $Adopt) -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected))
 $mode = @{}
 if ($Plan) {
@@ -473,6 +552,7 @@ if (($symlinkBlocked -or $adminMissing) -and -not $WhatIfPreference -and -not $E
     Write-Host '系統管理員視窗已結束，目前狀態：'
     foreach ($p in $work) { Write-Host "  $(Get-Summary $p)" }
     if ('agents' -in $work) { Invoke-AgentsExtras $interactive }
+    if ('nvim' -in $work -and $interactive) { Request-NvimDefender }
     return
   }
   if ($symlinkBlocked) { throw '沒有建立 symlink 的權限，已停止（沒有做任何改動）' }
@@ -493,5 +573,6 @@ if ('claude' -in $work -and -not (Get-Command rtk -ErrorAction SilentlyContinue)
   Write-Warning '這台沒有 rtk：Claude 每次執行 Bash 都會顯示 rtk hook 的錯誤（指令仍會執行）。請安裝 rtk。'
 }
 if ('agents' -in $work -and -not $Elevated) { Invoke-AgentsExtras $interactive }
+if ('nvim' -in $work -and $interactive -and -not $Elevated) { Request-NvimDefender }
 Write-Host '完成'
 if ($Elevated) { Read-Host '按 Enter 關閉這個系統管理員視窗' | Out-Null }
