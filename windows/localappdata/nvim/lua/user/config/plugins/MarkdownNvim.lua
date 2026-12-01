@@ -4,7 +4,6 @@ function M.setup()
   local has_devicons, devicons = pcall(require, "nvim-web-devicons")
   vim.g.MarkdownNvim = 1
   vim.treesitter.language.register("markdown", "copilot-chat")
-  vim.treesitter.language.register("markdown", "AvanteInput")
 
   require("render-markdown.lib.icons").get = function(language)
     if has_devicons then
@@ -14,7 +13,7 @@ function M.setup()
     end
   end
   require("render-markdown").setup {
-    file_types = { "markdown", "copilot-chat", "Avante", "AvanteInput" },
+    file_types = { "markdown", "copilot-chat" },
     overrides = {
       buftype = {
         nofile = {

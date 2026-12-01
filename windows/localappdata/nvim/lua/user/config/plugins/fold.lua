@@ -54,7 +54,6 @@ function M.setup()
         "org",
         "markdown",
         "copilot-chat",
-        "Avante",
       }
       if vim.tbl_contains(empty_return_filetypes, filetype) then
         return ""
