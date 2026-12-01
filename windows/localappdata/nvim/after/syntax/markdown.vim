@@ -1,8 +1,3 @@
-set tabstop=2
-set shiftwidth=2
-set softtabstop=2
-set expandtab
-
 " highlight @unchecked_list_item guifg=#F8F8F2
 " highlight @checked_list_item guifg=#375749 gui=strikethrough
 
@@ -27,6 +22,7 @@ function! SetupMarkdownEscapedSyntax()
   syntax match left_brackets /\\\[/ conceal cchar=[
   syntax match right_brackets /\\\]/ conceal cchar=]
   syntax match escaped_underscore /\\_/ conceal cchar=_
+  syntax match escaped_star /\\\*/ conceal cchar=*
 endfunction
 
 function! SetupMarkdownOtherConcelSyntax()
