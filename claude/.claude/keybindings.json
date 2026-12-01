@@ -166,6 +166,8 @@
         "wheeldown": "scroll:lineDown",
         "alt+wheelup": "scroll:halfPageUp",
         "alt+wheeldown": "scroll:halfPageDown",
+        "ctrl+wheelup": "scroll:halfPageUp",
+        "ctrl+wheeldown": "scroll:halfPageDown",
         "ctrl+home": "scroll:top",
         "ctrl+end": "scroll:bottom",
         "ctrl+shift+c": "selection:copy",

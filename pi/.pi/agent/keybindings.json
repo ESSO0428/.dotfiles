@@ -1,8 +1,10 @@
 {
+  "$schema": "https://pi.dev/schemas/keybindings.schema.json",
   "tui.editor.cursorWordLeft": ["ctrl+left"],
   "tui.editor.cursorWordRight": ["ctrl+right"],
   "tui.editor.cursorLeft": ["left"],
   "tui.editor.cursorRight": ["right"],
+  "tui.altScreen.search": ["ctrl+f"],
   "app.tree.foldOrUp": [],
   "app.tree.unfoldOrDown": [],
   "app.models.toggleProvider": [],
