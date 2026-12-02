@@ -146,7 +146,6 @@ vim.opt.inccommand = "split"
 vim.opt.spell = true
 vim.opt.spelllang = "en,cjk"
 vim.opt.spelloptions = "camel,noplainbuffer"
-vim.g.have_nerd_font = true
 vim.opt.listchars:append "space:·"
 
 -- Pmenu

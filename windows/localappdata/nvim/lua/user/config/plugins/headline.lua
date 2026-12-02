@@ -1,42 +1,42 @@
 local M = {}
--- vim.cmd "hi Headline1 guibg=#1e2718"
--- vim.cmd "hi Headline2 guibg=#21262d"
-vim.cmd "hi Headline1 guibg=#2d421f gui=italic"
+-- vim.cmd "highlight Headline1 guibg=#1e2718"
+-- vim.cmd "highlight Headline2 guibg=#21262d"
+vim.cmd "highlight Headline1 guibg=#2d421f gui=italic"
 
-vim.cmd "hi Headline2 guibg=#505429 gui=italic"
+vim.cmd "highlight Headline2 guibg=#505429 gui=italic"
 
--- vim.cmd "hi CodeBlock guibg=#1c1c1c"
-vim.cmd "hi Dash guifg=#D19A66 gui=bold"
+-- vim.cmd "highlight CodeBlock guibg=#1c1c1c"
+vim.cmd "highlight Dash guifg=#D19A66 gui=bold"
 
 -- orgmode link
-vim.cmd "hi @org.hyperlink guifg=#3794FF gui=underline"
-vim.cmd "hi link @markup.list.markdown Identifier"
-vim.cmd "hi! link markdownOrderedListMarker Identifier"
-vim.cmd "hi @markup.link.label.markdown_inline guifg=#3794FF gui=underline"
-vim.cmd "hi markdownLinkText guifg=#3794FF gui=underline"
-vim.cmd "hi link @org.bullet @markup.list.markdown"
-vim.cmd "hi link @org.checkbox.org Identifier"
+vim.cmd "highlight @org.hyperlink guifg=#3794FF gui=underline"
+vim.cmd "highlight! link @markup.list.markdown Identifier"
+vim.cmd "highlight! link markdownOrderedListMarker Identifier"
+vim.cmd "highlight @markup.link.label.markdown_inline guifg=#3794FF gui=underline"
+vim.cmd "highlight markdownLinkText guifg=#3794FF gui=underline"
+vim.cmd "highlight link @org.bullet.org @markup.list.markdown"
+vim.cmd "highlight link @org.checkbox.org Identifier"
 
-vim.cmd "hi link @text.title.1 @variable"
-vim.cmd "hi link @text.title.2 Title"
-vim.cmd "hi link @text.title.3 Identifier"
-vim.cmd "hi link @text.title.4 Statement"
-vim.cmd "hi link @text.title.5 PreProc"
-vim.cmd "hi link @text.title.6 Type"
+vim.cmd "highlight link @text.title.1 Title"
+vim.cmd "highlight link @text.title.2 Constant"
+vim.cmd "highlight link @text.title.3 Identifier"
+vim.cmd "highlight link @text.title.4 Statement"
+vim.cmd "highlight link @text.title.5 PreProc"
+vim.cmd "highlight link @text.title.6 Type"
 
-vim.cmd "hi link markdownH1Delimiter @variable"
-vim.cmd "hi link markdownH2Delimiter Title"
-vim.cmd "hi link markdownH3Delimiter Identifier"
-vim.cmd "hi link markdownH4Delimiter Statement"
-vim.cmd "hi link markdownH5Delimiter PreProc"
-vim.cmd "hi link markdownH6Delimiter Type"
+vim.cmd "highlight link markdownH1Delimiter Title"
+vim.cmd "highlight link markdownH2Delimiter Constant"
+vim.cmd "highlight link markdownH3Delimiter Identifier"
+vim.cmd "highlight link markdownH4Delimiter Statement"
+vim.cmd "highlight link markdownH5Delimiter PreProc"
+vim.cmd "highlight link markdownH6Delimiter Type"
 
-vim.cmd "hi! link @markup.heading.1.markdown @variable"
-vim.cmd "hi! link @markup.heading.2.markdown Title"
-vim.cmd "hi! link @markup.heading.3.markdown Identifier"
-vim.cmd "hi! link @markup.heading.4.markdown Statement"
-vim.cmd "hi! link @markup.heading.5.markdown PreProc"
-vim.cmd "hi! link @markup.heading.6.markdown Type"
+vim.cmd "highlight! link @markup.heading.1.markdown @variable"
+vim.cmd "highlight! link @markup.heading.2.markdown Title"
+vim.cmd "highlight! link @markup.heading.3.markdown Identifier"
+vim.cmd "highlight! link @markup.heading.4.markdown Statement"
+vim.cmd "highlight! link @markup.heading.5.markdown PreProc"
+vim.cmd "highlight! link @markup.heading.6.markdown Type"
 
 function M.setup()
   require("headlines").setup {
@@ -56,10 +56,10 @@ function M.setup()
         (fenced_code_block) @codeblock
       ]]
       ),
-      -- headline_highlights = {
-      --   "Headline1",
-      --   "Headline2"
-      -- },
+      -- Keep markdown headline rendering delegated to render-markdown.
+      -- Enabling headline_highlights here stacks another overlay on top of the
+      -- existing heading icons/background handling and causes duplicated
+      -- markers such as ◉◉.
       headline_highlights = false,
       bullet_highlights = {
         "@text.title.1.marker.markdown",
@@ -71,7 +71,7 @@ function M.setup()
       },
       bullets = { "◉", "○", "✸", "✿" },
       fat_headlines = false,
-      codeblock_hi = "CodeBlock",
+      codeblock_highlight = "CodeBlock",
       fat_headline_upper_string = "▃",
       fat_headline_lower_string = "▀",
     },

@@ -1,5 +1,6 @@
 require "opt"
 require "user.builtin"
+require "user.lazy"
 require "user.plugins"
 require "user.config.plugins"
 require "user.bufferline"

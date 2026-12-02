@@ -32,7 +32,7 @@ M.breadcrumbs_config = {
     "notify",
     "noice",
     "neotest-summary",
-    "",
+    "copilot-chat",
   },
   options = {
     icons = {
@@ -101,11 +101,15 @@ local function isempty(s)
 end
 
 M.get_filename = function()
-  local filename = vim.fn.expand "%:t"
-  local extension = vim.fn.expand "%:e"
+  local buf_name = vim.api.nvim_buf_get_name(0)
+  if isempty(buf_name) then
+    buf_name = "[No Name]"
+  end
+  local filename = vim.fn.fnamemodify(buf_name, ":t")
+  local extension = vim.fn.fnamemodify(buf_name, ":e")
 
+  local file_icon, hl_group
   if not isempty(filename) then
-    local file_icon, hl_group
     local devicons_ok, devicons = pcall(require, "nvim-web-devicons")
     if devicons_ok then
       file_icon, hl_group = devicons.get_icon(filename, extension, { default = true })
@@ -145,6 +149,10 @@ M.get_filename = function()
 
     return " " .. "%#" .. hl_group .. "#" .. file_icon .. "%*" .. " " .. "%#Winbar#" .. filename .. "%*"
   end
+
+  file_icon = icons.kind.File
+  hl_group = "Normal"
+  return " " .. "%#" .. hl_group .. "#" .. file_icon .. "%*" .. " " .. "%#Winbar#" .. filename .. "%*"
 end
 
 local get_gps = function()
@@ -173,8 +181,23 @@ local excludes = function()
   return vim.tbl_contains(M.breadcrumbs_config.winbar_filetype_exclude or {}, vim.bo.filetype)
 end
 
+local function is_edgy_window()
+  local ok, editor = pcall(require, "edgy.editor")
+  if not ok then
+    return false
+  end
+  return editor.get_win() ~= nil
+end
+
 M.get_winbar = function()
-  if excludes() then
+  if excludes() or is_edgy_window() then
+    return
+  end
+  if vim.bo.buftype == "prompt" then
+    return
+  end
+  local win_cfg = vim.api.nvim_win_get_config(0)
+  if win_cfg.relative ~= "" then
     return
   end
   local value = M.get_filename()
