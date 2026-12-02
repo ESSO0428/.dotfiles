@@ -14,5 +14,8 @@ return {
   {
     "sindrets/diffview.nvim",
     cmd = { "DiffviewOpen", "DiffviewClose", "DiffviewFileHistory" },
+    config = function()
+      require("user.config.plugins.DiffView").setup()
+    end,
   },
 }
