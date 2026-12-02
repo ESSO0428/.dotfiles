@@ -13,7 +13,7 @@
 local ok_filetypes, devicon_filetypes = pcall(require, "nvim-web-devicons.filetypes")
 
 if not ok_filetypes then
-  devicon_filetypes = require "user.core.filetypes"
+  devicon_filetypes = require("user.core.filetypes")
 end
 
 -- 特殊處理的 filetype 不再建立普通同名 group。
@@ -38,9 +38,9 @@ local function detect_filetype(bufnr, filename)
 
   -- 對 unloaded-but-listed buffer，filetype 經常為空。
   -- 這個 fallback 只會在該 buffer 第一次分類時執行。
-  return vim.filetype.match {
+  return vim.filetype.match({
     filename = filename,
-  } or ""
+  }) or ""
 end
 
 local function classify_buffer(buf)
@@ -77,17 +77,20 @@ local function classify_buffer(buf)
     group = "OrgMode"
   elseif lower_basename:find("readme", 1, true) then
     group = "README"
-  elseif lower_filename:match "%.md$" or lower_filename:match "%.txt$" then
+  elseif lower_filename:match("%.md$") or lower_filename:match("%.txt$") then
     group = "Docs"
-  elseif lower_basename:find("_test", 1, true) or lower_basename:find("_spec", 1, true) then
+  elseif lower_basename:find("_test", 1, true)
+      or lower_basename:find("_spec", 1, true) then
     group = "Tests"
-  elseif lower_filename:match "%.csv$" or lower_filename:match "%.tsv$" then
+  elseif lower_filename:match("%.csv$") or lower_filename:match("%.tsv$") then
     group = "Table"
-  elseif lower_filename:match "%.sh$" then
+  elseif lower_filename:match("%.sh$") then
     group = "Shell"
   elseif ft == "lua" or ft == "vim" then
     group = "Lua/Vim"
-  elseif ft ~= "" and not excluded_fts[ft] and devicon_filetypes[ft] ~= nil then
+  elseif ft ~= ""
+      and not excluded_fts[ft]
+      and devicon_filetypes[ft] ~= nil then
     group = ft
   end
 
@@ -104,43 +107,43 @@ end
 local special_items = {
   {
     name = "Dotfiles",
-    matcher = make_group_matcher "Dotfiles",
+    matcher = make_group_matcher("Dotfiles"),
   },
   {
     name = "OrgMode",
     auto_close = false,
-    matcher = make_group_matcher "OrgMode",
+    matcher = make_group_matcher("OrgMode"),
   },
   {
     name = "README",
     auto_close = false,
-    matcher = make_group_matcher "README",
+    matcher = make_group_matcher("README"),
   },
   {
     name = "Docs",
     auto_close = false,
-    matcher = make_group_matcher "Docs",
+    matcher = make_group_matcher("Docs"),
   },
   {
     name = "Shell",
     auto_close = false,
-    matcher = make_group_matcher "Shell",
+    matcher = make_group_matcher("Shell"),
   },
   {
     name = "Tests",
     priority = 2,
     icon = "",
-    matcher = make_group_matcher "Tests",
+    matcher = make_group_matcher("Tests"),
   },
   {
     name = "Table",
     auto_close = false,
-    matcher = make_group_matcher "Table",
+    matcher = make_group_matcher("Table"),
   },
   {
     name = "Lua/Vim",
     auto_close = false,
-    matcher = make_group_matcher "Lua/Vim",
+    matcher = make_group_matcher("Lua/Vim"),
   },
 }
 

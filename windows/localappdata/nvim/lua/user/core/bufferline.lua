@@ -25,7 +25,7 @@ function M.buf_kill(kill_command, bufnr, force)
       choice = fn.confirm(fmt([[Save changes to "%s"?]], bufname), "&Yes\n&No\n&Cancel")
       if choice == 1 then
         api.nvim_buf_call(bufnr, function()
-          vim.cmd "w"
+          vim.cmd("w")
         end)
       elseif choice == 2 then
         force = true

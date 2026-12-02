@@ -16,7 +16,7 @@ local function custom_filter(buf, buf_nums)
   end
 
   local tab_num = vim.fn.tabpagenr()
-  local last_tab = vim.fn.tabpagenr "$"
+  local last_tab = vim.fn.tabpagenr("$")
   local is_log = is_ft(buf, "log")
 
   if last_tab == 1 then
@@ -58,7 +58,8 @@ local function jumplist_state_changed(a, b)
     return true
   end
 
-  return a.back ~= b.back or a.forward ~= b.forward
+  return a.back ~= b.back
+      or a.forward ~= b.forward
 end
 
 -----------------------------------------------------------------------
@@ -68,13 +69,20 @@ end
 -- install_bufferline_render_cache() 會覆寫這個 function。
 -----------------------------------------------------------------------
 
-_G.BufferlineCacheInvalidate = function() end
+_G.BufferlineCacheInvalidate = function()
+end
 
 -- IDE-style jumplist Back / Forward
 local function jump_and_refresh(keys)
   local before = jumplist_state()
 
-  local termcodes = vim.api.nvim_replace_termcodes(keys, true, false, true)
+  local termcodes =
+      vim.api.nvim_replace_termcodes(
+        keys,
+        true,
+        false,
+        true
+      )
 
   vim.api.nvim_feedkeys(termcodes, "n", false)
 
@@ -90,11 +98,11 @@ local function jump_and_refresh(keys)
 end
 
 _G.BufferlineJumpBack = function(...)
-  jump_and_refresh "<C-o>"
+  jump_and_refresh("<C-o>")
 end
 
 _G.BufferlineJumpForward = function(...)
-  jump_and_refresh "<C-i>"
+  jump_and_refresh("<C-i>")
 end
 
 vim.api.nvim_set_hl(0, "BufferLineJumpDisabled", {
@@ -127,12 +135,21 @@ Nvim.builtin.bufferline.options = vim.tbl_deep_extend("force", {
 
       return {
         {
-          text = "%@v:lua.BufferlineJumpBack@" .. "  " .. "%X",
-          link = state.back and "Normal" or "BufferLineJumpDisabled",
+          text = "%@v:lua.BufferlineJumpBack@"
+              .. "  "
+              .. "%X",
+          link = state.back
+              and "Normal"
+              or "BufferLineJumpDisabled",
         },
         {
-          text = "%@v:lua.BufferlineJumpForward@" .. "  " .. "%X",
-          link = state.forward and "Normal" or "BufferLineJumpDisabled",
+          text =
+              "%@v:lua.BufferlineJumpForward@"
+              .. "  "
+              .. "%X",
+          link = state.forward
+              and "Normal"
+              or "BufferLineJumpDisabled",
         },
         {
           text = " ",
@@ -158,7 +175,7 @@ Nvim.builtin.bufferline.options = vim.tbl_deep_extend("force", {
   left_trunc_marker = "",
   right_trunc_marker = "",
   name_formatter = function(buf)
-    if buf.name:match "%.md" then
+    if buf.name:match("%.md") then
       return vim.fn.fnamemodify(buf.name, ":t:r")
     end
   end,
@@ -226,6 +243,6 @@ for _, filetype in ipairs(dap_filetypes) do
     filetype = filetype,
     text = "DAP",
     highlight = "PanelHeading",
-    padding = 1,
+    padding = 1
   })
 end

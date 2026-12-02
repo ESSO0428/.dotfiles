@@ -32,20 +32,26 @@ return {
       -- 加入預設 ungrouped group。
       local ok_groups, groups = pcall(require, "bufferline.groups")
 
-      if ok_groups and bufferline_options.groups and vim.islist(bufferline_options.groups.items) then
-        local has_ungrouped = vim.iter(bufferline_options.groups.items):any(function(item)
-          return item.name == "ungrouped"
-        end)
+      if ok_groups
+          and bufferline_options.groups
+          and vim.islist(bufferline_options.groups.items) then
+        local has_ungrouped =
+            vim.iter(bufferline_options.groups.items):any(function(item)
+              return item.name == "ungrouped"
+            end)
 
         if not has_ungrouped then
-          local ungrouped = groups.builtin.ungrouped:with {
+          local ungrouped = groups.builtin.ungrouped:with({
             name = "ungrouped",
             separator = {
               style = groups.separator.pill,
             },
-          }
+          })
 
-          table.insert(bufferline_options.groups.items, ungrouped)
+          table.insert(
+            bufferline_options.groups.items,
+            ungrouped
+          )
         end
       end
 
@@ -53,7 +59,10 @@ return {
         local original = _G.nvim_bufferline
 
         if type(original) ~= "function" then
-          vim.notify("[bufferline] nvim_bufferline is unavailable", vim.log.levels.ERROR)
+          vim.notify(
+            "[bufferline] nvim_bufferline is unavailable",
+            vim.log.levels.ERROR
+          )
           return nil
         end
 
@@ -68,9 +77,13 @@ return {
         local frozen_cache = nil
 
         -- 處理 bufferline 在 session 載入途中才 lazy-load 的情況。
-        local session_loading = vim.g.session_loading == true
+        local session_loading =
+            vim.g.session_loading == true
 
-        local cache_group = vim.api.nvim_create_augroup("BufferlineRenderCache", { clear = true })
+        local cache_group = vim.api.nvim_create_augroup(
+          "BufferlineRenderCache",
+          { clear = true }
+        )
 
         local function make_cache_key()
           return table.concat({
@@ -82,7 +95,7 @@ return {
 
         local function redraw_tabline()
           vim.schedule(function()
-            vim.cmd "redrawtabline"
+            vim.cmd("redrawtabline")
           end)
         end
 
@@ -106,12 +119,30 @@ return {
         --
         -- 不要加入 BufEnter：
         -- active buffer 已包含在 cache key 中，切換時應查找另一份 cache。
+        --
+        -- buffer 事件只在 listed buffer 時清 cache：bufferline 只顯示 listed buffers。
+        -- nvim-scrollbar v2 每次切換 buffer 都會重建自己的 unlisted float buffer
+        -- （BufFilePost / BufWipeout / FileType=scrollbar），不過濾的話每次切換都會清空
+        -- cache，22 個 buffer 時每次切換約多花 40 ms 重新 render。
         vim.api.nvim_create_autocmd({
           "BufAdd",
           "BufDelete",
           "BufWipeout",
           "BufFilePost",
           "FileType",
+        }, {
+          group = cache_group,
+          callback = function(args)
+            local buf = args.buf
+            if buf and vim.api.nvim_buf_is_valid(buf) and not vim.bo[buf].buflisted then
+              return
+            end
+            invalidate_all(false)
+          end,
+        })
+
+        -- 全域事件：args.buf 只是當下的 buffer（可能剛好是 unlisted float），不能拿來過濾。
+        vim.api.nvim_create_autocmd({
           "ColorScheme",
           "TabNew",
           "TabClosed",
@@ -159,7 +190,22 @@ return {
           "WinResized",
         }, {
           group = cache_group,
-          callback = function()
+          callback = function(args)
+            -- 只有浮動視窗（fidget 進度、scrollbar 等）改變大小時不影響 tabline 寬度；
+            -- 不過濾的話，進入 buffer 時 LSP 進度通知就會清空 cache。
+            if args.event == "WinResized" then
+              local any_normal = false
+              for _, win in ipairs(vim.v.event.windows or {}) do
+                if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_config(win).relative == "" then
+                  any_normal = true
+                  break
+                end
+              end
+              if not any_normal then
+                return
+              end
+            end
+
             resizing = true
             resize_generation = resize_generation + 1
 
@@ -221,12 +267,16 @@ return {
           return rendered
         end
 
-        vim.api.nvim_create_user_command("BufferlineCacheInvalidate", function()
-          invalidate_all(true)
-        end, {
-          desc = "Invalidate and redraw bufferline render cache",
-          force = true,
-        })
+        vim.api.nvim_create_user_command(
+          "BufferlineCacheInvalidate",
+          function()
+            invalidate_all(true)
+          end,
+          {
+            desc = "Invalidate and redraw bufferline render cache",
+            force = true,
+          }
+        )
 
         -- 讓外層可以在 bufferline 內部狀態操作前清除 cache。
         return invalidate_all
@@ -235,39 +285,58 @@ return {
       -- 避免 bufferline 載入前先閃出預設 tabline。
       vim.opt.showtabline = 2
 
-      bufferline.setup {
-        highlights = vim.deepcopy(builtin_bufferline.highlights or {}),
+      bufferline.setup({
+        highlights =
+            vim.deepcopy(builtin_bufferline.highlights or {}),
 
         options = bufferline_options,
 
         -- 只交給 bufferline.setup 執行一次。
         on_config_done = builtin_bufferline.on_config_done,
-      }
+      })
 
       -- 必須在 bufferline.setup 後載入；
       -- 此模組可能修改 bufferline/tabline 狀態。
-      local ok_integrated, integrated_err = pcall(require, "user.integrated.bufferline.nvimTabline")
+      local ok_integrated, integrated_err =
+          pcall(
+            require,
+            "user.integrated.bufferline.nvimTabline"
+          )
 
       if not ok_integrated then
-        vim.notify(("Failed to load bufferline integration: %s"):format(integrated_err), vim.log.levels.WARN)
+        vim.notify(
+          ("Failed to load bufferline integration: %s")
+          :format(integrated_err),
+          vim.log.levels.WARN
+        )
       end
 
-      local ok_tabline, tabline = pcall(require, "tabline")
+      local ok_tabline, tabline =
+          pcall(require, "tabline")
 
       if ok_tabline then
-        local ok_session, session_err = pcall(tabline.on_session_load_post)
+        local ok_session, session_err =
+            pcall(tabline.on_session_load_post)
 
         if not ok_session then
-          vim.notify(("Failed to initialize tabline session state: %s"):format(session_err), vim.log.levels.WARN)
+          vim.notify(
+            ("Failed to initialize tabline session state: %s")
+            :format(session_err),
+            vim.log.levels.WARN
+          )
         end
 
-        vim.o.tabline = "%!v:lua.nvim_bufferline()" .. " .. v:lua.require'tabline'.tabline_tabs()"
+        vim.o.tabline =
+            "%!v:lua.nvim_bufferline()"
+            .. " .. v:lua.require'tabline'.tabline_tabs()"
       else
-        vim.o.tabline = "%!v:lua.nvim_bufferline()"
+        vim.o.tabline =
+        "%!v:lua.nvim_bufferline()"
       end
 
       -- 必須在所有可能修改 _G.nvim_bufferline 的初始化之後安裝。
-      local invalidate_bufferline_cache = install_bufferline_render_cache()
+      local invalidate_bufferline_cache =
+          install_bufferline_render_cache()
 
       if type(invalidate_bufferline_cache) ~= "function" then
         return
@@ -317,7 +386,8 @@ return {
 
       if groups_module then
         if type(groups_module.toggle_pin) == "function" then
-          local original_toggle_pin = groups_module.toggle_pin
+          local original_toggle_pin =
+              groups_module.toggle_pin
 
           groups_module.toggle_pin = function(...)
             invalidate_bufferline_cache(false)
@@ -326,7 +396,8 @@ return {
         end
 
         if type(groups_module.action) == "function" then
-          local original_group_action = groups_module.action
+          local original_group_action =
+              groups_module.action
 
           groups_module.action = function(...)
             invalidate_bufferline_cache(false)
@@ -334,7 +405,7 @@ return {
           end
         end
       end
-    end,
+    end
   },
   {
     "petertriho/nvim-scrollbar",

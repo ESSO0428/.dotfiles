@@ -1,16 +1,16 @@
-local lazy = require "bufferline.lazy"
-local utils = lazy.require "bufferline.utils" ---@module "bufferline.utils"
-local config = lazy.require "bufferline.config" ---@module "bufferline.config"
-local constants = lazy.require "bufferline.constants" ---@module "bufferline.constants"
-local highlights = lazy.require "bufferline.highlights" ---@module "bufferline.highlights"
+local lazy = require("bufferline.lazy")
+local utils = lazy.require("bufferline.utils") ---@module "bufferline.utils"
+local config = lazy.require("bufferline.config") ---@module "bufferline.config"
+local constants = lazy.require("bufferline.constants") ---@module "bufferline.constants"
+local highlights = lazy.require("bufferline.highlights") ---@module "bufferline.highlights"
 local api = vim.api
 
 local M = {}
 
 local strwidth = vim.api.nvim_strwidth
 local padding = constants.padding
-local custom_area = lazy.require "bufferline.custom_area" ---@module "bufferline.custom_area"
-local offset = lazy.require "bufferline.offset" ---@module "bufferline.offset"
+local custom_area = lazy.require("bufferline.custom_area") ---@module "bufferline.custom_area"
+local offset = lazy.require("bufferline.offset") ---@module "bufferline.offset"
 
 local function get_id(component)
   return component and component.attr and component.attr.__id
@@ -204,10 +204,10 @@ function M.apply()
     local custom_area_size, left_area, right_area = custom_area.get()
 
     local available_width = vim.o.columns
-      - custom_area_size
-      - offsets.total_size
-      - tab_indicator_length
-      - tab_close_button_length
+        - custom_area_size
+        - offsets.total_size
+        - tab_indicator_length
+        - tab_close_button_length
 
     local before, current, after = get_sections(items)
     local segments, marker, visible_components = truncate(before, current, after, available_width, {
