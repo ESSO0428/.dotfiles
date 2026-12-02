@@ -24,7 +24,9 @@ set foldlevel=99
 set hlsearch
 set clipboard=unnamedplus
 autocmd VimLeave * silent !echo -ne "\e[6 q"
-syntax enable
+" NOTE: 不寫 syntax enable（Neovim 預設已開啟，Linux 也沒有）：在 Neovim 0.12 的 init 期間執行它會對
+" 命令列檔案先做 filetype 偵測，之後讀檔不再觸發 BufRead/BufWinEnter，User FileOpened 就不會觸發，
+" 導致 bufferline、breadcrumb、render-markdown 等延遲載入的套件都沒載入
 
 inoremap <a-j> <esc>
 inoremap <a-i> <c-p>
