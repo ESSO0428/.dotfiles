@@ -179,6 +179,24 @@ function M.set_highlight_enabled(bufnr, enabled, opts, lang)
   return true, lang
 end
 
+-- `tree-sitter build` keeps a lock at %LOCALAPPDATA%\tree-sitter\lock\<lang>-<hash>.lock
+-- while compiling. Quitting Neovim mid-build (e.g. a short `git commit` session while
+-- the 3 MB gitcommit parser.c is still compiling) kills the CLI and leaves the lock;
+-- tree-sitter 0.27 then refuses every later build with "Lock file ... appears stale".
+-- Windows does not stop us deleting a lock that a live build holds (tested), so only
+-- treat locks as stale when no tree-sitter.exe is running at all.
+function M.treesitter_cli_running()
+  local result = vim.system({ "tasklist", "/FI", "IMAGENAME eq tree-sitter.exe", "/NH" }, { text = true }):wait()
+  return result.code ~= 0 or (result.stdout or ""):lower():find("tree-sitter.exe", 1, true) ~= nil
+end
+
+function M.remove_stale_lock(lang)
+  local lock_dir = vim.fs.joinpath(vim.env.LOCALAPPDATA or "", "tree-sitter", "lock")
+  for _, path in ipairs(vim.fn.glob(vim.fs.joinpath(lock_dir, lang .. "-*.lock"), true, true)) do
+    os.remove(path)
+  end
+end
+
 function M.install_parsers(languages, opts, on_done)
   local ts = get_ts()
   if not ts or type(ts.install) ~= "function" then
@@ -209,8 +227,12 @@ function M.install_parsers(languages, opts, on_done)
     return false
   end
 
+  local clear_locks = not M.treesitter_cli_running()
   for _, lang in ipairs(targets) do
     M.pending_installs[lang] = true
+    if clear_locks then
+      M.remove_stale_lock(lang)
+    end
   end
 
   ts.install(targets, { summary = true }):await(function()
