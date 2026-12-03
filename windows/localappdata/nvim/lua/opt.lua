@@ -1,3 +1,72 @@
+-- 與 Linux 相同的 Nvim.paths（scratch / snacks 等使用）。Windows 的 stdpath data/state 都是 nvim-data，
+-- 結尾不是 nvim，lvim profile 不會改路徑：shada、undo、sessions 仍是 Neovim 原本的預設位置。
+local stdpath = vim.fn.stdpath
+local path_sep = package.config:sub(1, 1)
+
+_G.Nvim = _G.Nvim or {}
+
+local function path_join(...)
+  return table.concat({ ... }, path_sep)
+end
+
+local function sibling_app_path(path, appname)
+  return (path:gsub(vim.pesc(path_sep) .. "nvim$", path_sep .. appname))
+end
+
+local native_paths = {
+  config = stdpath "config",
+  data = stdpath "data",
+  state = stdpath "state",
+  cache = stdpath "cache",
+}
+
+local path_profile = "lvim" -- change to "nvim / lvim" to switch back to Neovim's own user-data paths.
+local path_profiles = {
+  nvim = {
+    data = native_paths.data,
+    state = native_paths.state,
+    cache = native_paths.cache,
+  },
+  lvim = {
+    data = sibling_app_path(native_paths.data, "lvim"),
+    state = sibling_app_path(native_paths.state, "lvim"),
+    cache = sibling_app_path(native_paths.cache, "lvim"),
+  },
+}
+
+local selected_paths = path_profiles[path_profile] or path_profiles.nvim
+Nvim.paths = {
+  profile = path_profile,
+  profiles = path_profiles,
+  native = native_paths,
+  config = native_paths.config,
+  data = selected_paths.data,
+  state = selected_paths.state,
+  cache = selected_paths.cache,
+}
+Nvim.paths.sessions_dir = path_join(Nvim.paths.data, "sessions")
+Nvim.paths.scratch_dir = path_join(Nvim.paths.data, "scratch")
+Nvim.paths.snacks_dir = path_join(Nvim.paths.data, "snacks")
+Nvim.paths.bookmarks_dir = path_join(Nvim.paths.data, "nvim_bookmarks")
+Nvim.paths.harpoon_file = path_join(Nvim.paths.data, "harpoon.json")
+Nvim.paths.shada_dir = path_join(Nvim.paths.state, "shada")
+Nvim.paths.shadafile = path_join(Nvim.paths.shada_dir, "main.shada")
+Nvim.paths.undodir = path_join(Nvim.paths.state, "undo")
+
+for _, dir in ipairs {
+  Nvim.paths.sessions_dir,
+  Nvim.paths.scratch_dir,
+  Nvim.paths.snacks_dir,
+  Nvim.paths.bookmarks_dir,
+  Nvim.paths.shada_dir,
+  Nvim.paths.undodir,
+} do
+  vim.fn.mkdir(dir, "p")
+end
+
+vim.opt.shadafile = Nvim.paths.shadafile
+vim.opt.undodir = Nvim.paths.undodir
+
 vim.opt.shell = "pwsh.exe"
 --  HACK: Use '/' in netrw to prevent tree view breaking on Windows after 'x'
 if vim.fn.exists "+shellslash" == 1 then

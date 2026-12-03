@@ -1,4 +1,66 @@
 return {
+  {
+    "folke/snacks.nvim",
+    priority = 1000,
+    lazy = false,
+    ---@type snacks.Config
+    opts = {
+      -- your configuration comes here
+      -- or leave it empty to use the default settings
+      -- refer to the configuration section below
+      terminal = {
+        auto_insert = false,
+      },
+      indent = {
+        enabled = true,
+        animate = {
+          enabled = false,
+        },
+        scope = {
+          enabled = true,
+          underline = true,
+        },
+        scroll = {
+          enabled = true,
+        },
+      },
+      scratch = {
+        root = Nvim.paths.scratch_dir,
+      },
+      picker = {
+        sources = {
+          explorer = {
+            actions = {
+              grep_in_dir = function(picker, item)
+                local dir = item.dir and item.file or vim.fn.fnamemodify(item.file, ":h")
+                Snacks.picker.grep({
+                  dirs = { dir },
+                  title = "Grep in: " .. vim.fn.fnamemodify(dir, ":t"),
+                  hidden = true,
+                })
+              end,
+              find_files_in_dir = function(picker, item)
+                local dir = item.dir and item.file or vim.fn.fnamemodify(item.file, ":h")
+                Snacks.picker.files({
+                  dirs = { dir },
+                  title = "Find Files in: " .. vim.fn.fnamemodify(dir, ":t"),
+                  hidden = true,
+                })
+              end,
+            },
+            win = {
+              list = {
+                keys = {
+                  ["<leader>sg"] = "grep_in_dir",
+                  ["<leader>sf"] = "find_files_in_dir",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
   { -- Collection of various small independent plugins/modules
     "echasnovski/mini.nvim",
     config = function()
