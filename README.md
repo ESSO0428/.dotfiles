@@ -181,7 +181,8 @@ menu, `-Diff`, `-Install`, `-Export`, `-WhatIf`), and `link-claude-skills.ps1` l
 Creating symlinks needs Windows **Developer Mode** (Settings → System → For developers) or admin
 rights; without either (or when copying `im-select.exe` into `C:\Windows`) it offers to continue in
 an elevated window via UAC, still as your account and with the target paths decided beforehand.
-Run it from a Windows clone, not through `\\wsl.localhost`:
+Run it from a Windows clone, not through `\\wsl.localhost`. Installing Neovim itself (bob, Rust,
+C++ build tools, NASM, tree-sitter CLI) is covered in [windows/README.md](windows/README.md#install-neovim-with-bob):
 
 ```powershell
 git clone git@github.com:ESSO0428/.dotfiles.git $HOME\.dotfiles

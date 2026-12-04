@@ -36,12 +36,110 @@ windows/
 Windows is slower, so it keeps fewer plugins. `install.ps1` links the whole directory with a
 junction (no admin needed).
 
+### Install Neovim with bob
+
+Neovim comes from [bob](https://github.com/MordechaiHadad/bob), at the same version as Linux
+(0.12.3). The config needs Neovim 0.11+; several plugins (gitsigns, mason-lspconfig v2, telescope
+master, nvim-treesitter main) no longer support 0.10.
+
+1. **C++ build tools** (MSVC `link.exe`; Rust crates and tree-sitter parsers compile with it).
+   VS Code is not enough:
+
+   ```powershell
+   winget install --id Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+   ```
+
+2. **Rust**, through rustup. bob 4.3 needs rustc 1.87 or newer
+   (`error: cannot install package bob-nvim ... requires rustc 1.87` means it is too old):
+
+   ```powershell
+   rustup --version                 # missing? winget install --id Rustlang.Rustup
+   rustup update stable
+   rustup default stable            # if the active toolchain is pinned to an old version
+   rustc --version
+   ```
+
+   A fixed-version `winget` package such as `Rustlang.Rust.MSVC` does not upgrade across
+   versions: uninstall it and install `Rustlang.Rustup` instead.
+
+3. **NASM**, needed by `aws-lc-sys` when building bob. Without admin rights the installer puts it
+   in `%LOCALAPPDATA%\bin\NASM`, which is not on `PATH`:
+
+   ```powershell
+   winget install --id NASM.NASM
+   $nasm = "$env:LOCALAPPDATA\bin\NASM"   # or C:\Program Files\NASM if installed as admin
+   $env:Path = "$nasm;$env:Path"
+   [Environment]::SetEnvironmentVariable('Path', "$nasm;" + [Environment]::GetEnvironmentVariable('Path', 'User'), 'User')
+   nasm -v
+   ```
+
+   To skip steps 1–3 for bob itself, download `bob-windows-x86_64.zip` from the bob releases and
+   put `bob.exe` on `PATH` (the build tools are still needed for tree-sitter parsers).
+
+4. **bob and Neovim**:
+
+   ```powershell
+   cargo install bob-nvim
+   bob use 0.12.3
+   # add the nvim-bin directory bob prints (default below) to the user PATH
+   $bin = "$env:LOCALAPPDATA\bob\nvim-bin"
+   [Environment]::SetEnvironmentVariable('Path', "$bin;" + [Environment]::GetEnvironmentVariable('Path', 'User'), 'User')
+   ```
+
+   The system `PATH` comes before the user `PATH`, so a Neovim installed by winget/MSI in
+   `C:\Program Files\Neovim` still wins. Remove it (there may be several versions):
+
+   ```powershell
+   winget list --name Neovim
+   winget uninstall --id Neovim.Neovim --all-versions
+   ```
+
+   In a new terminal, `Get-Command nvim -All` should list only `...\bob\nvim-bin\nvim.exe`. To go
+   back to an older Neovim, run `bob use <version>`.
+
+5. Open Neovim and run `:Lazy restore` so plugins match `lazy-lock.json`. Do not run `:Lazy update`
+   on an older Neovim: current plugin versions may require a newer one.
+
+### Tree-sitter parsers
+
+The config uses the nvim-treesitter `main` branch, which compiles parsers locally with the
+**tree-sitter CLI** and a C compiler (the build tools above):
+
+```powershell
+cargo install --locked tree-sitter-cli   # or: npm install -g tree-sitter-cli
+tree-sitter --version
+```
+
+Without the CLI, Neovim warns once ("nvim-treesitter (main) skipped parser install") and files
+open without tree-sitter highlighting.
+
+On the first start after an update the parsers in `ensure_installed` are built. **Open only one
+Neovim (including Neovim Qt windows) until that finishes**: two instances building the same parser
+leave a stale lock (`Lock file ... appears stale`) or fail to rename the download
+(`Could not rename temp: EPERM`).
+
+If highlighting is missing or queries fail (`Invalid node type`, `Invalid field name`), or
+`:checkhealth nvim-treesitter` shows `.` in the H column, rebuild everything. Close every Neovim,
+then:
+
+```powershell
+$site = "$env:LOCALAPPDATA\nvim-data\site"
+Remove-Item -Recurse -Force "$site\parser", "$site\queries", "$site\parser-info" -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force "$env:LOCALAPPDATA\Temp\nvim\tree-sitter-*" -ErrorAction SilentlyContinue
+Remove-Item -Force "$env:LOCALAPPDATA\tree-sitter\lock\*" -ErrorAction SilentlyContinue
+```
+
+Open one Neovim and let it rebuild. Parsers left by the old `master` branch in
+`nvim-data\lazy\nvim-treesitter\parser` shadow the new ones; delete that directory too if
+`:lua print(vim.inspect(vim.api.nvim_get_runtime_file("parser/lua.*", true)))` lists it.
+
 ### Microsoft Defender
 
 Real-time scanning checks every file on open, and Neovim reads hundreds of small files at startup
 (plugins, runtime), so without exclusions it starts about 10x slower (2.5 s vs 0.24 s measured).
-The `defender` entry (last in the interactive package list; pick what to exclude with fzf, only
-`nvim` for now) or `.\install.ps1 defender` excludes, in an elevated window:
+The `defender` entry (last in the interactive package list; pick what to exclude with fzf:
+`nvim`, `obsidian`, `logseq`) or `.\install.ps1 defender` (all of them) excludes, in an elevated
+window:
 
 - paths: `%LOCALAPPDATA%\nvim`, the repo directory its junction points to, `%LOCALAPPDATA%\nvim-data`
 - process: `nvim.exe` by file name only, so it covers bob's `nvim-bin\nvim.exe` proxy and the
@@ -62,6 +160,11 @@ performance mode) over excluding them.
 
 Right-click menu: import `Nvim-QT-Right-Click.reg` (double-click it, needs admin). It points to
 `C:\Program Files\neovim-qt 0.2.18\bin\nvim-qt.exe`; update the path after upgrading Neovim Qt.
+
+Neovim Qt finds `nvim` on `PATH`, so it uses bob's version. It does not handle the `restart` UI
+event, so do not use `:restart` / `ZR` in it: Neovim stops, and the new server keeps running with
+no UI attached (check with `Get-CimInstance Win32_Process -Filter "Name='nvim.exe'"`). Use
+`:restart` in a terminal Neovim instead.
 
 Desktop shortcut:
 
