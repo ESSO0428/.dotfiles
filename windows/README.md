@@ -131,7 +131,7 @@ The config uses the nvim-treesitter `main` branch, which compiles parsers locall
 **tree-sitter CLI** and a C compiler (the build tools above):
 
 ```powershell
-cargo install --locked tree-sitter-cli   # or: npm install -g tree-sitter-cli
+cargo install --locked tree-sitter-cli   # prefer Cargo over the global npm package, as on Linux
 tree-sitter --version
 ```
 
@@ -157,6 +157,16 @@ Remove-Item -Force "$env:LOCALAPPDATA\tree-sitter\lock\*" -ErrorAction SilentlyC
 Open one Neovim and let it rebuild. Parsers left by the old `master` branch in
 `nvim-data\lazy\nvim-treesitter\parser` shadow the new ones; delete that directory too if
 `:lua print(vim.inspect(vim.api.nvim_get_runtime_file("parser/lua.*", true)))` lists it.
+
+### VisiData (large-file viewer)
+
+The large-file viewer (`sR`, or `v` when opening a big file) offers VisiData first for tables.
+Install it with the packages its loaders need (npz/npy, xlsx/xls, parquet); add `--reinstall` if
+it is already installed:
+
+```powershell
+uv tool install visidata --python 3.12 --with numpy --with openpyxl --with xlrd --with pyarrow
+```
 
 ### Microsoft Defender
 
