@@ -43,11 +43,36 @@ Neovim comes from [bob](https://github.com/MordechaiHadad/bob), at the same vers
 master, nvim-treesitter main) no longer support 0.10.
 
 1. **C++ build tools** (MSVC `link.exe`; Rust crates and tree-sitter parsers compile with it).
-   VS Code is not enough:
+   VS Code is not enough. First check whether MSVC is already there (prints the install path if
+   so; no output means it is missing):
 
    ```powershell
-   winget install --id Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+   $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+   & $vswhere -products * -requires Microsoft.VisualStudio.Workload.VCTools -property installationPath
    ```
+
+   - **No Build Tools at all** (`vswhere.exe` missing): install them with the C++ workload.
+
+     ```powershell
+     winget install --id Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+     ```
+
+   - **Build Tools installed but no C++** (the check prints nothing): winget then tries an upgrade
+     and fails with `安裝程式失敗，結束代碼為: 1` / exit code 1. Add the workload to the existing
+     install with the Visual Studio Installer instead. It must run elevated from the start:
+     `--passive` never shows UAC, so in a normal window it stops with `Exit Code: 5007` ("Commands
+     with --quiet or --passive should be run elevated from the beginning"), even for an admin
+     account. This works from any window (accept the UAC prompt):
+
+     ```powershell
+     $vs = & $vswhere -products * -property installationPath | Select-Object -First 1
+     Start-Process -Verb RunAs -Wait -FilePath "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe" `
+       -ArgumentList "modify --installPath `"$vs`" --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --passive --norestart"
+     ```
+
+     Or open *Visual Studio Installer* → Build Tools 2022 → *Modify* → *Desktop development with
+     C++*. Wait for the progress window to close (several minutes), then run the check again.
+     If it still prints nothing, read the newest `%TEMP%\dd_setup_*.log` for `Exit Code` and `Error`.
 
 2. **Rust**, through rustup. bob 4.3 needs rustc 1.87 or newer
    (`error: cannot install package bob-nvim ... requires rustc 1.87` means it is too old):
