@@ -233,4 +233,7 @@ vim.opt.signcolumn = "auto:6"
 vim.opt.conceallevel = 2
 vim.opt.concealcursor = "nc"
 
+-- relationship with gx: vim.ui.open 的跨平台包裝（tunnel / WSL / Windows），與 Linux 設定共用
+require "user.core.ui_open"
+
 vim.cmd "source $HOME/AppData/Local/nvim/keymap.vim"
