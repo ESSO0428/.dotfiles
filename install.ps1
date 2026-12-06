@@ -236,7 +236,7 @@ function Show-Status($pkg) {
     foreach ($t in $DefenderNames | ForEach-Object { Get-DefenderTarget $_ }) {
       Write-Host "  $($t.Name)：$($t.Desc)"
       $t.Paths | ForEach-Object { Write-Host "    路徑      $_" }
-      if ($t.Process) { Write-Host "    處理程序  $($t.Process)" }
+      $t.Processes | ForEach-Object { Write-Host "    處理程序  $_" }
     }
     Write-Host '  （是否已排除要系統管理員才查得到；重複加入會自動略過）'
     return
@@ -395,10 +395,11 @@ function Get-DefenderTarget($name) {
         (Join-Path $LocalAppData 'nvim-data')
       ) | ForEach-Object { [IO.Path]::GetFullPath($_) } | Select-Object -Unique
       [pscustomobject]@{
-        Name = 'nvim'; Desc = '設定、套件與 nvim.exe（它開的檔案都不掃，包括專案檔；git、rg、LSP 仍會掃）'
+        Name = 'nvim'; Desc = '設定、套件、nvim.exe 與 nvim-qt.exe（它們開的檔案都不掃，包括專案檔；git、rg、LSP 仍會掃）'
         # 只寫檔名：涵蓋任何位置的 nvim.exe。bob 的 nvim-bin\nvim.exe 是轉發程式，真正的 nvim 在
-        # bob\<版本>\bin\nvim.exe，路徑隨版本改變；兩者檔名相同，只寫檔名才都排除得到
-        Paths = @($paths); Process = 'nvim.exe'
+        # bob\<版本>\bin\nvim.exe，路徑隨版本改變；兩者檔名相同，只寫檔名才都排除得到。
+        # nvim-qt.exe 是 Neovim Qt 的 GUI 外殼（它啟動的 nvim.exe 已由上面涵蓋）
+        Paths = @($paths); Processes = @('nvim.exe', 'nvim-qt.exe')
       }
     }
     # Electron 應用程式：程式碼打包成少數大檔，啟動受影響小；主要加快開啟 vault／graph 時的索引（每個筆記與附件都會讀）。
@@ -407,13 +408,13 @@ function Get-DefenderTarget($name) {
     'obsidian' {
       [pscustomobject]@{
         Name = 'obsidian'; Desc = 'Obsidian.exe（加快大型 vault 的索引；它開的附件、外掛都不掃）'
-        Paths = @(); Process = 'Obsidian.exe'
+        Paths = @(); Processes = @('Obsidian.exe')
       }
     }
     'logseq' {
       [pscustomobject]@{
         Name = 'logseq'; Desc = 'Logseq.exe（加快大型 graph 的索引；它開的附件、外掛都不掃）'
-        Paths = @(); Process = 'Logseq.exe'
+        Paths = @(); Processes = @('Logseq.exe')
       }
     }
     default { throw "沒有可排除的設定：$name（可用：$($DefenderNames -join ', ')）" }
@@ -450,8 +451,10 @@ function Add-DefenderExclusion($names) {
       if ($pref.ExclusionPath -contains $p) { Write-Host "  ✔ 已排除路徑 $p"; continue }
       Invoke-Step "Defender 排除路徑 $p" { Add-MpPreference -ExclusionPath $p }
     }
-    if ($pref.ExclusionProcess -contains $t.Process) { Write-Host "  ✔ 已排除處理程序 $($t.Process)" }
-    else { Invoke-Step "Defender 排除處理程序 $($t.Process)" { Add-MpPreference -ExclusionProcess $t.Process } }
+    foreach ($proc in $t.Processes) {
+      if ($pref.ExclusionProcess -contains $proc) { Write-Host "  ✔ 已排除處理程序 $proc"; continue }
+      Invoke-Step "Defender 排除處理程序 $proc" { Add-MpPreference -ExclusionProcess $proc }
+    }
   }
 }
 
@@ -460,7 +463,7 @@ function Invoke-Defender($names) {
   Write-Host "== defender：$($names -join ', ')"
   foreach ($t in $names | ForEach-Object { Get-DefenderTarget $_ }) {
     $t.Paths | ForEach-Object { Write-Host "  路徑      $_" }
-    if ($t.Process) { Write-Host "  處理程序  $($t.Process)" }
+    $t.Processes | ForEach-Object { Write-Host "  處理程序  $_" }
   }
   if (Test-Admin) { Add-DefenderExclusion $names; return }
   if ($WhatIfPreference) { Write-Host '  （WhatIf：需要系統管理員，實際執行時會跳出 UAC）'; return }

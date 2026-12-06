@@ -177,10 +177,11 @@ The `defender` entry (last in the interactive package list; pick what to exclude
 window:
 
 - paths: `%LOCALAPPDATA%\nvim`, the repo directory its junction points to, `%LOCALAPPDATA%\nvim-data`
-- process: `nvim.exe` by file name only, so it covers bob's `nvim-bin\nvim.exe` proxy and the
-  real `bob\<version>\bin\nvim.exe` of every version (any process named `nvim.exe` matches).
-  Files it opens are not scanned, project files included; tools it starts (git, rg, language
-  servers) are separate processes and still are.
+- processes: `nvim.exe` and `nvim-qt.exe`, by file name only. `nvim.exe` covers bob's
+  `nvim-bin\nvim.exe` proxy and the real `bob\<version>\bin\nvim.exe` of every version (any
+  process named `nvim.exe` matches); `nvim-qt.exe` is the Neovim Qt GUI shell. Files they open are
+  not scanned, project files included; tools they start (git, rg, language servers) are separate
+  processes and still are.
 
 `obsidian` and `logseq` add only the process (`Obsidian.exe`, `Logseq.exe`, by name, which also
 covers their Electron child processes), not the vault: excluding the vault path would skip every
