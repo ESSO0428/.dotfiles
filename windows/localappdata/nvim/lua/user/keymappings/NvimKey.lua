@@ -198,7 +198,7 @@ Nvim.keys.normal_mode["<leader>se"] = { "<cmd>SessionManager load_session<cr>", 
 
 Nvim.keys.normal_mode["<M-n>"] = { "<cmd>lua require('illuminate').goto_next_reference(wrap)<cr>" }
 Nvim.keys.normal_mode["<M-N>"] = { "<cmd>lua require('illuminate').goto_prev_reference(wrap)<cr>" }
--- Nvim.keys.normal_mode["me"]              = { "<cmd>lua Nvim.Buffer_Manager.scratch_opener.open_scratch()<cr>" }
+Nvim.keys.normal_mode["me"] = { "<cmd>lua Nvim.Buffer_Manager.scratch_opener.open_scratch()<cr>" }
 Nvim.keys.visual_mode["<"] = "<gv"
 Nvim.keys.visual_mode[">"] = ">gv"
 -- Nvim.keys.normal_mode["<leader>ta"]      = { ":Limelight<cr>", { silent = false } }
