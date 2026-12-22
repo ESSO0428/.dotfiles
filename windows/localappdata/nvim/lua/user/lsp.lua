@@ -7,7 +7,12 @@ Nvim.builtin.lsp.ensure_installed = {
 }
 
 Nvim.builtin.lsp.server_names = vim.deepcopy(Nvim.builtin.lsp.ensure_installed)
-Nvim.builtin.lsp.servers = {}
+Nvim.builtin.lsp.servers = {
+  powershell_es = {
+    -- Mason 的安裝位置不在 PSModulePath，必須明確指定
+    bundle_path = vim.fs.normalize(vim.fn.stdpath("data") .. "/mason/packages/powershell-editor-services"),
+  },
+}
 Nvim.builtin.lsp.automatic_installation = {
   exclude = {},
 }
