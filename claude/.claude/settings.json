@@ -2,6 +2,10 @@
   "env": {
     "CLAUDE_CODE_SCROLL_SPEED": "3"
   },
+  "permissions": {
+    "defaultMode": "auto"
+  },
+  "model": "opus",
   "hooks": {
     "PreToolUse": [
       {
@@ -15,7 +19,7 @@
       }
     ]
   },
-  "model": "opus",
+  "enableWorkflows": true,
   "statusLine": {
     "type": "command",
     "command": "npx -y ccstatusline@latest",
@@ -50,8 +54,5 @@
   "theme": "dark",
   "autoCompactEnabled": false,
   "autoContinueAtUsageLimit": true,
-  "enableWorkflows": true,
-  "permissions": {
-    "defaultMode": "auto"
-  }
+  "agentPushNotifEnabled": true
 }
