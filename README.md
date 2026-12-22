@@ -202,7 +202,7 @@ cd $HOME\.dotfiles
 | `herdr`     | `config.toml` in `%XDG_CONFIG_HOME%\herdr`, else `%APPDATA%\herdr` (same file as Linux) | symlink |
 | `vimrc`     | `~\.ideavimrc`, `~\keymap.vim`                            | symlink   |
 | `nvim`      | `%LOCALAPPDATA%\nvim` (Windows-only config)               | junction  |
-| `documents` | `Documents\config.xlaunch`, `Documents\PowerShell\dotfiles.ps1`; PowerShell profile only if missing | symlink / copy once |
+| `documents` | `Documents\config.xlaunch`, `Documents\PowerShell\dotfiles.ps1`; PowerShell profile: copied if missing, else a block that loads `dotfiles.ps1` is added if absent | symlink / copy once |
 | `obsidian`  | `OneDrive\應用程式\remotely-save\Obsidian Vault\.obsidian.vimrc` | copy |
 | `im-select` | `~\im-select.exe`, `C:\Windows\im-select.exe` (admin)    | copy      |
 | `defender`  | Microsoft Defender exclusions: pick with fzf (`nvim`: config, `nvim-data`, `nvim.exe`, `nvim-qt.exe`; `obsidian`, `logseq`: their `.exe` only); see `windows/README.md` | Defender (admin) |

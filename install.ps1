@@ -16,7 +16,8 @@
   vimrc        ~/.ideavimrc、~/keymap.vim                         symlink
   nvim         %LOCALAPPDATA%\nvim（整個目錄）                     junction
   documents    Documents\config.xlaunch、PowerShell\dotfiles.ps1   symlink
-               Documents\PowerShell\Microsoft.PowerShell_profile.ps1（不存在時才從範本複製）  copy once
+               Documents\PowerShell\Microsoft.PowerShell_profile.ps1  copy once
+               （不存在時從範本複製；已存在但沒載入 dotfiles.ps1 時，備份後在開頭加上載入區塊）
   obsidian     OneDrive 的 remotely-save\Obsidian Vault\.obsidian.vimrc  copy
   im-select    ~/im-select.exe、C:\Windows\im-select.exe（需要系統管理員）  copy
   defender     Microsoft Defender 排除清單（fzf 複選：nvim、obsidian、logseq）  需要系統管理員
@@ -61,6 +62,8 @@ param(
   [string]$Documents = [Environment]::GetFolderPath('MyDocuments'),
   [string]$AppData = $env:APPDATA,
   [string]$OneDriveRoot = '',
+  # 不要在既有的 PowerShell profile 加上載入 dotfiles.ps1 的區塊
+  [switch]$SkipProfile,
   # 內部用：自動提權後的視窗用來接續執行，格式 "claude=repo,pi=adopt"
   [string]$Plan = '',
   [switch]$Elevated
@@ -85,7 +88,7 @@ $Desc = @{
   'agents'    = 'skills 清單、sync-skills.ps1（並加進 PATH）'
   'vimrc'     = '.ideavimrc、keymap.vim（JetBrains、VS Code）'
   'nvim'      = 'Windows 版 nvim（%LOCALAPPDATA%\nvim）'
-  'documents' = 'config.xlaunch、PowerShell 共用設定 dotfiles.ps1、profile（只在不存在時複製）'
+  'documents' = 'config.xlaunch、PowerShell 共用設定 dotfiles.ps1、profile（載入 dotfiles.ps1）'
   'obsidian'  = '.obsidian.vimrc（複製到 OneDrive 的 Obsidian Vault）'
   'im-select' = 'im-select.exe（複製到家目錄與 C:\Windows）'
   'defender'  = 'Microsoft Defender 排除清單（選要排除的設定，需要 UAC）'
@@ -209,7 +212,66 @@ function Test-SameDir($a, $b) {
   return $true
 }
 
-# linked 已連到 repo；new 不存在；same 實體檔但內容和 repo 一樣；differ 不同；local 範本已存在（不覆蓋）
+# ---------------------------------------------------------------- PowerShell profile
+# 讀出 profile 的文字與編碼；不是有效的 UTF-8 / UTF-16 時丟出例外，避免改壞內容
+function Read-Profile($path) {
+  $reader = [IO.StreamReader]::new($path, [Text.UTF8Encoding]::new($false, $true), $true)
+  try { return @{ Text = $reader.ReadToEnd(); Encoding = $reader.CurrentEncoding } } finally { $reader.Dispose() }
+}
+
+function Get-ProfileAst($text) {
+  $tokens = $errors = $null
+  return [Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$errors)
+}
+
+# profile 是否會載入 dotfiles.ps1：看語法樹裡的 dot-source（. 路徑 或 . $變數），註解掉的不算
+function Test-ProfileLoader($path) {
+  $ast = Get-ProfileAst ([IO.File]::ReadAllText($path))
+  $vars = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] }, $true) |
+    Where-Object { $_.Right.Extent.Text -like '*dotfiles.ps1*' } | ForEach-Object { $_.Left.Extent.Text })
+  $dots = $ast.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.InvocationOperator -eq 'Dot' }, $true)
+  return [bool]($dots | Where-Object {
+      $_.Extent.Text -like '*dotfiles.ps1*' -or $_.CommandElements[0].Extent.Text -in $vars
+    })
+}
+
+# 在既有 profile 開頭加上載入區塊，其他內容不動；放開頭是為了讓本機設定能蓋過共用設定
+function Add-ProfileLoader($path) {
+  try { $file = Read-Profile $path } catch {
+    Write-Warning "$path 不是 UTF-8，沒有修改。請自行加上：. (Join-Path `$PSScriptRoot 'dotfiles.ps1')"
+    return
+  }
+  $text = $file.Text
+  $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
+  $block = @(
+    '#region dotfiles（由 install.ps1 加入）'
+    '$dotfilesProfile = Join-Path $PSScriptRoot ''dotfiles.ps1'''
+    'if (Test-Path -LiteralPath $dotfilesProfile) { . $dotfilesProfile }'
+    '#endregion'
+  ) -join $nl
+
+  # using 與 param() 必須在其他陳述式之前，有的話加在它們後面
+  $ast = Get-ProfileAst $text
+  $at = 0
+  foreach ($head in @($ast.UsingStatements) + @($ast.ParamBlock)) {
+    if ($head -and $head.Extent.EndOffset -gt $at) { $at = $head.Extent.EndOffset }
+  }
+  $before = $text.Substring(0, $at)
+  $after = $text.Substring($at)
+  $new = if ($at) { "$before$nl$nl$block$nl$after" } else { "$block$nl$nl$after" }
+
+  $backupPath = Get-BackupPath $path
+  Invoke-Step "加上載入 dotfiles.ps1 的區塊：$path（原檔備份到 $backupPath）" {
+    New-Item -ItemType Directory -Force -Path (Split-Path $backupPath) | Out-Null
+    Copy-Item -LiteralPath $path -Destination $backupPath -Force
+    [IO.File]::WriteAllText($path, $new, $file.Encoding)
+  }
+  if ($text -match 'oh-my-posh|PSFzf|PSReadLineOption') {
+    Write-Warning "$path 原本就有 oh-my-posh、PSFzf 或 PSReadLine 設定，可能和 dotfiles.ps1 重複，請自行檢查並刪掉重複的部分"
+  }
+}
+
+# linked 已連到 repo；new 不存在；same 實體檔但內容和 repo 一樣；differ 不同；local 範本已存在（不覆蓋）；unloaded profile 已存在但沒載入 dotfiles.ps1
 function Get-State($e) {
   $exists = Test-Path -LiteralPath $e.Target
   $isLink = [bool](Get-Item -LiteralPath $e.Target -Force -ErrorAction SilentlyContinue).LinkType
@@ -226,11 +288,14 @@ function Get-State($e) {
       if (Test-SameFile $e.Target $e.Source) { return 'same' }
       return 'differ'
     }
-    'template' { if ($exists) { return 'local' } else { return 'new' } }
+    'template' {
+      if (-not $exists) { return 'new' }
+      if (Test-ProfileLoader $e.Target) { return 'local' } else { return 'unloaded' }
+    }
   }
 }
 
-$Mark = @{ linked = '✔ 已連結'; new = '＋ 新增  '; same = '＝ 相同  '; differ = '≠ 不同  '; local = '・ 保留  ' }
+$Mark = @{ linked = '✔ 已連結'; new = '＋ 新增  '; same = '＝ 相同  '; differ = '≠ 不同  '; local = '・ 保留  '; unloaded = '！ 未載入' }
 
 function Show-Status($pkg) {
   Write-Host "== ${pkg}：$($Desc[$pkg])"
@@ -246,7 +311,7 @@ function Show-Status($pkg) {
   foreach ($e in Get-Entries $pkg) {
     $state = Get-State $e
     $note = switch ($e.Kind) {
-      'junction' { '（junction）' } 'copy' { '（複製）' } 'template' { '（範本，已存在就不動）' } default { '' }
+      'junction' { '（junction）' } 'copy' { '（複製）' } 'template' { $(if ($state -eq 'unloaded') { '（沒有載入 dotfiles.ps1，安裝時會加上）' } else { '（範本，已存在就不動）' }) } default { '' }
     }
     Write-Host "  $($Mark[$state]) $($e.Target)$note"
   }
@@ -254,9 +319,10 @@ function Show-Status($pkg) {
 
 function Get-Summary($pkg) {
   if ($pkg -eq 'defender') { return '{0,-10} {1}' -f $pkg, $Desc[$pkg] }
-  $c = @{ linked = 0; new = 0; same = 0; differ = 0; local = 0 }
+  $c = @{ linked = 0; new = 0; same = 0; differ = 0; local = 0; unloaded = 0 }
   foreach ($e in Get-Entries $pkg) { $c[(Get-State $e)]++ }
-  '{0,-10} 已連結 {1,-3} 新增 {2,-3} 相同 {3,-3} 不同 {4,-3} {5}' -f $pkg, $c.linked, $c.new, $c.same, $c.differ, $Desc[$pkg]
+  $note = if ($c.unloaded) { '！profile 未載入 dotfiles.ps1  ' } else { '' }
+  '{0,-10} 已連結 {1,-3} 新增 {2,-3} 相同 {3,-3} 不同 {4,-3} {5}{6}' -f $pkg, $c.linked, $c.new, $c.same, $c.differ, $note, $Desc[$pkg]
 }
 
 # ---------------------------------------------------------------- 動作
@@ -291,6 +357,11 @@ function New-Link($e) {
 function Install-Entry($e, $mode) {
   $state = Get-State $e
   if ($state -in 'linked', 'local') { return }
+  if ($state -eq 'unloaded') {
+    if ($SkipProfile) { Write-Warning "$($e.Target) 沒有載入 dotfiles.ps1，共用設定不會生效" }
+    else { Add-ProfileLoader $e.Target }
+    return
+  }
   if ($e.Kind -eq 'copy' -and $state -eq 'same') { return }
   if ($e.Target -like 'C:\Windows\*' -and -not (Test-Admin)) {
     Write-Warning "略過 $($e.Target)：需要以系統管理員身分執行"
@@ -356,6 +427,7 @@ function Invoke-Elevated($work, $mode) {
     '-NoProfile', '-File', $PSCommandPath, '-Elevated', '-Plan', $plan,
     '-HomeDir', $HomeDir, '-LocalAppData', $LocalAppData, '-Documents', $Documents, '-AppData', $AppData
   )
+  if ($SkipProfile) { $argList += '-SkipProfile' }
   if ($oneDrive) { $argList += '-OneDriveRoot', $oneDrive }
   $quoted = ($argList | ForEach-Object { if ($_ -match '^-\w+$') { $_ } else { '"' + $_ + '"' } }) -join ' '
   $pwsh = (Get-Process -Id $PID).Path
@@ -486,7 +558,7 @@ function Select-Packages {
     if ($OneDriveRoot) { $preview += " -OneDriveRoot `"$OneDriveRoot`"" }
     $picked = $AllPackages | ForEach-Object { Get-Summary $_ } |
       fzf --multi --reverse --height=80% --prompt='package> ' `
-        --header="Tab 勾選（可複選）、Ctrl-A 全選、Enter 確認、Esc 取消`n右側是每個檔案的狀態：✔ 已連結  ＋ 新增  ＝ 相同  ≠ 不同  ・ 保留" `
+        --header="Tab 勾選（可複選）、Ctrl-A 全選、Enter 確認、Esc 取消`n右側是每個檔案的狀態：✔ 已連結  ＋ 新增  ＝ 相同  ≠ 不同  ・ 保留  ！ 未載入" `
         --bind=ctrl-a:select-all --preview=$preview --preview-window=right,55%,wrap
     return @($picked | ForEach-Object { ($_ -split '\s+')[0] } | Where-Object { $_ -in $AllPackages })
   }
@@ -570,6 +642,13 @@ if ($Plan) {
       $mode[$p] = if ($defenderNames) { 'repo' } else { 'skip' }
     } else {
       $mode[$p] = Select-Mode $p
+      $unloaded = @(Get-Entries $p | Where-Object { (Get-State $_) -eq 'unloaded' })
+      if ($unloaded -and $mode[$p] -ne 'skip' -and -not $SkipProfile) {
+        Write-Host ''
+        Write-Host "$($unloaded[0].Target) 沒有載入 dotfiles.ps1，共用設定不會生效"
+        $ans = Read-Host '  要在開頭加上載入區塊嗎？其他內容不動，原檔會備份 (Y/n)'
+        if ($ans -and $ans.Trim().ToLower() -ne 'y') { $SkipProfile = $true }
+      }
     }
   }
   Write-Host ''

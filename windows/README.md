@@ -229,11 +229,18 @@ The shared settings live in `documents/PowerShell/dotfiles.ps1`, which `install.
 `Documents\PowerShell\dotfiles.ps1`. It skips oh-my-posh and PSFzf when they are not installed.
 
 `documents/PowerShell/Microsoft.PowerShell_profile.ps1` is a template that only dot-sources
-`dotfiles.ps1`: `install.ps1` copies it only when `Documents\PowerShell\` has none, because
-installers (conda, Chocolatey) append to the live profile. Keep machine-specific settings in the
-live profile. An older profile that has the settings itself (not a call to `dotfiles.ps1`) needs
-to be replaced by the template by hand. For conda, run `conda init powershell` instead of copying
-`documents/PowerShell/profile.ps1` (its path to `anaconda3` is machine specific).
+`dotfiles.ps1`. What `install.ps1 documents` does with the live profile, which is never linked
+because installers (conda, Chocolatey) append to it:
+
+- No profile yet: copies the template.
+- Profile that already loads `dotfiles.ps1`: left alone.
+- Profile that does not: backs it up to `~\.dotfiles-backup\` and adds a `#region dotfiles` block
+  at the top (after any `using` / `param`), so the machine's own settings still win. The interactive
+  mode asks first; `-SkipProfile` turns this off.
+
+Keep machine-specific settings in the live profile. If an older profile sets up oh-my-posh, PSFzf
+or PSReadLine itself, the installer warns: remove the duplicates by hand. For conda, run `conda init powershell`
+instead of copying `documents/PowerShell/profile.ps1` (its path to `anaconda3` is machine specific).
 
 ## im-select
 
