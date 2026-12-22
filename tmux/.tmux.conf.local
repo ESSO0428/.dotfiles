@@ -360,6 +360,73 @@ tmux_conf_copy_to_os_clipboard=false
 # move status line to top
 #set -g status-position top
 
+# ---- 以下是自訂設定（原本直接寫在 ~/.tmux.conf，2026-12 搬到這裡；~/.tmux.conf 維持 oh-my-tmux 原文）
+# 這段在 ~/.tmux.conf 的預設綑綁之後才載入，所以 bind 會覆蓋預設，unbind 可取消預設
+
+# terminal：預設 default-terminal "screen-256color"
+# 先設 xterm-256color，再沿用上游的判斷：有 tmux-256color terminfo 時改用它（順序不能顛倒）
+set -g default-terminal "xterm-256color"
+if 'infocmp -x tmux-256color > /dev/null 2>&1' 'set -g default-terminal "tmux-256color"'
+set-option -as terminal-overrides ",xterm-256color:Tc"
+set -as terminal-overrides ',*:Setulc=\E[58::2::::%p1%{65536}%/%d::%p1%{256}%/%{255}%&%d::%p1%{255}%&%d%;m'
+set -as terminal-overrides ',*:Smulx=\E[4::%p1%dm'
+
+set -s set-clipboard on
+# Allow programs (e.g., OpenCode, agent notifications) to pass escape sequences to the outer terminal
+# allow-passthrough exists since tmux 3.3; older versions reject it as an invalid option
+if-shell "tmux -V | grep -qE ' (next-)?(3\.([3-9]|[1-9][0-9])|[4-9]\.)'" \
+  "set -g allow-passthrough on"
+set -g mouse on
+
+# clear both screen and history
+# 預設：bind -n C-l send-keys C-l \; run 'sleep 0.2' \; clear-history
+bind -n C-l if-shell -F '#{m/r:^(n?vim|view|vimdiff)$,#{pane_current_command}}' 'send-keys C-l' 'send-keys C-l ; run "sleep 0.2" ; clear-history'
+
+# find session：預設 bind C-f command-prompt -p find-session 'switch-client -t %%'，改用下面的 fzf popup
+unbind C-f
+if-shell '[ $(echo "$(tmux -V | cut -d"-" -f2 | cut -d" " -f2 | sed "s/[a-z]//g") >= 3.2" | bc) -eq 1 ]' {
+  # find session
+  # bind C-f command-prompt -p find-session 'switch-client -t %%'
+  # bind \; display-popup -E "tmux list-sessions | sed -E 's/:.*$//' | grep -v \"^$(tmux display-message -p '#S')\$\" | fzf --reverse | sed 's/ /\\\\ /g' | xargs tmux switch-client -t > /dev/null 2>&1"
+  bind \; display-popup -E "tmux list-sessions | sed -E 's/:.*$//' | grep -v \"^$(tmux display-message -p '#S')\$\" | fzf --reverse | { read session_name || exit 0; tmux switch-client -t \"\$session_name\" > /dev/null 2>&1; }"
+  # bind W display-popup -E "tmux list-windows | sed -E 's/(.*panes\\)).*$/\\1/' | grep -v \"^$(tmux display-message -p '#S')\$\" | fzf --reverse | xargs tmux switch-client -t"
+  # bind W display-popup -E "tmux list-windows -a | sed -E 's/.*: (.*panes\\)).*$/\\1/' | grep -v \"^$(tmux display-message -p '#S')\$\" | fzf --reverse | xargs tmux select-window -t"
+  # bind C-h display-popup -E "tmux list-windows | grep -v \"^$(tmux display-message -p '#S')\$\" | fzf --reverse | cut -d \":\" -f 1 | xargs tmux select-window -t"
+  # bind \' display-popup -E "tmux list-windows -a -F '#{session_name}:#{window_index} - #{window_name}' | grep -v \"^$(tmux display-message -p '#S')\$\" | fzf --reverse | sed -E 's/\s-.*$//' | sed 's/ /\\\\ /g' | xargs -r tmux switch-client -t"
+  bind \' display-popup -E "current=\"$(tmux display-message -p '#{pane_id}')\"; tmux list-panes -a -F '#{pane_id}\t#{session_name}:#{window_index}.#{pane_index}  #{pane_current_command} - #{pane_current_path}' | awk -v current=\"\$current\" -F '\t' '\$1 != current' | fzf --reverse --with-nth=2.. --delimiter='\t' | cut -f1 | xargs -r tmux switch-client -t"
+} {
+  # 在tmux版本低于3.2时给出警告或使用默认绑定
+  display-message "This tmux version does not support custom fzf popup. Please upgrade to tmux 3.2 or higher."
+}
+
+# pane navigation：改成 i/k/j/l（上/下/左/右）
+# 預設：
+# bind -r h select-pane -L  # move left
+# bind -r j select-pane -D  # move down
+# bind -r k select-pane -U  # move up
+# bind -r l select-pane -R  # move right
+unbind h
+unbind i
+bind -r i select-pane -U  # move up
+bind -r k select-pane -D  # move down
+bind -r j select-pane -L  # move left
+
+# toggle sidebar
+bind-key \\ if-shell '[ $(tmux display-message -p "#{pane_width}") -lt 100 ]' \
+  'resize-pane -x 170' \
+  'resize-pane -x 30%'
+
+# toggle bottom panel
+bind-key | if-shell 'expr $(tmux display-message -p "#{pane_height}") \* 100 / $(tmux display-message -p "#{window_height}") \<= 60' \
+  'resize-pane -y 80%' \
+  'resize-pane -y 60%'
+
+# urlview / facebook pathpicker：停用
+# 預設：bind U run "cut -c3- ~/.tmux.conf | sh -s _urlview #{pane_id}"
+# 預設：bind F run "cut -c3- ~/.tmux.conf | sh -s _fpp #{pane_id} #{pane_current_path}"
+unbind U
+unbind F
+
 
 # -- tpm -----------------------------------------------------------------------
 
