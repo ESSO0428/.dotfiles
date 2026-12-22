@@ -403,6 +403,8 @@ set -g @plugin 'tmux-plugins/tmux-cpu'
 set -g @plugin 'tmux-plugins/tmux-resurrect'
 set -g @plugin 'tmux-plugins/tmux-continuum'
 set -g @continuum-restore 'on'
+# 共用 NFS home 的多台 server 各存各的快照（resurrect 用 `hostname` 展開 $HOSTNAME），避免互相覆蓋 last
+set -g @resurrect-dir '$HOME/.local/share/tmux/resurrect/$HOSTNAME'
 
 
 # -- custom variables ----------------------------------------------------------
