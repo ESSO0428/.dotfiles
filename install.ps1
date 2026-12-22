@@ -15,8 +15,8 @@
                之後把 ~/.agents/scripts 加進使用者 PATH，並執行 sync-skills.ps1
   vimrc        ~/.ideavimrc、~/keymap.vim                         symlink
   nvim         %LOCALAPPDATA%\nvim（整個目錄）                     junction
-  documents    Documents\config.xlaunch                           symlink
-               Documents\PowerShell\*（不存在時才從範本複製）        copy once
+  documents    Documents\config.xlaunch、PowerShell\dotfiles.ps1   symlink
+               Documents\PowerShell\Microsoft.PowerShell_profile.ps1（不存在時才從範本複製）  copy once
   obsidian     OneDrive 的 remotely-save\Obsidian Vault\.obsidian.vimrc  copy
   im-select    ~/im-select.exe、C:\Windows\im-select.exe（需要系統管理員）  copy
   defender     Microsoft Defender 排除清單（fzf 複選：nvim、obsidian、logseq）  需要系統管理員
@@ -85,7 +85,7 @@ $Desc = @{
   'agents'    = 'skills 清單、sync-skills.ps1（並加進 PATH）'
   'vimrc'     = '.ideavimrc、keymap.vim（JetBrains、VS Code）'
   'nvim'      = 'Windows 版 nvim（%LOCALAPPDATA%\nvim）'
-  'documents' = 'config.xlaunch、PowerShell profile（只在不存在時複製）'
+  'documents' = 'config.xlaunch、PowerShell 共用設定 dotfiles.ps1、profile（只在不存在時複製）'
   'obsidian'  = '.obsidian.vimrc（複製到 OneDrive 的 Obsidian Vault）'
   'im-select' = 'im-select.exe（複製到家目錄與 C:\Windows）'
   'defender'  = 'Microsoft Defender 排除清單（選要排除的設定，需要 UAC）'
@@ -156,8 +156,10 @@ function Get-Entries($pkg) {
     'nvim' { New-Entry $pkg (Join-Path $Win 'localappdata\nvim') (Join-Path $LocalAppData 'nvim') 'junction' }
     'documents' {
       New-Entry $pkg (Join-Path $Win 'documents\config.xlaunch') (Join-Path $Documents 'config.xlaunch') 'link'
-      # PowerShell profile 會被 conda init、Chocolatey 等安裝程式修改，所以和 Linux 的 rc 檔一樣只複製範本
+      # PowerShell profile 會被 conda init、Chocolatey 等安裝程式修改，所以和 Linux 的 rc 檔一樣：
+      # 共用設定 dotfiles.ps1 用 symlink，本機 profile 只從範本複製一次，內容只是載入 dotfiles.ps1
       # profile.ps1 只有 conda init 產生的區塊（路徑寫死），交給 `conda init powershell` 產生，不自動複製
+      New-Entry $pkg (Join-Path $Win 'documents\PowerShell\dotfiles.ps1') (Join-Path $Documents 'PowerShell\dotfiles.ps1') 'link'
       $ps = 'Microsoft.PowerShell_profile.ps1'
       New-Entry $pkg (Join-Path $Win "documents\PowerShell\$ps") (Join-Path $Documents "PowerShell\$ps") 'template'
     }

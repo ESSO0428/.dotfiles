@@ -15,7 +15,7 @@ the old `LoadMyVimKeyMapForAllEditorOnly.ps1`, `LoadUserDocument.ps1` and
 windows/
 ├── home/                 → ~               .ideavimrc (JetBrains), keymap.vim (VS Code)
 ├── localappdata/nvim/    → %LOCALAPPDATA%\nvim   Windows-only Neovim / Neovim Qt config
-├── documents/            → Documents       config.xlaunch, PowerShell profile (template)
+├── documents/            → Documents       config.xlaunch, PowerShell dotfiles.ps1 + profile (template)
 ├── obsidian/             → Obsidian Vault  .obsidian.vimrc (copied, the vault syncs via OneDrive)
 ├── overrides/<package>/  replaces a shared file on Windows only (currently unused)
 ├── im-select.exe         → ~ and C:\Windows (copied)
@@ -225,9 +225,14 @@ $Shortcut.Save()
 
 ## PowerShell profile
 
-`documents/PowerShell/Microsoft.PowerShell_profile.ps1` is a template: `install.ps1` copies it
-only when `Documents\PowerShell\` has none, because installers (conda, Chocolatey) append to the
-live profile. For conda, run `conda init powershell` instead of copying
+The shared settings live in `documents/PowerShell/dotfiles.ps1`, which `install.ps1` links to
+`Documents\PowerShell\dotfiles.ps1`. It skips oh-my-posh and PSFzf when they are not installed.
+
+`documents/PowerShell/Microsoft.PowerShell_profile.ps1` is a template that only dot-sources
+`dotfiles.ps1`: `install.ps1` copies it only when `Documents\PowerShell\` has none, because
+installers (conda, Chocolatey) append to the live profile. Keep machine-specific settings in the
+live profile. An older profile that has the settings itself (not a call to `dotfiles.ps1`) needs
+to be replaced by the template by hand. For conda, run `conda init powershell` instead of copying
 `documents/PowerShell/profile.ps1` (its path to `anaconda3` is machine specific).
 
 ## im-select
