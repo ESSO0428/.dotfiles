@@ -277,6 +277,8 @@ return {
           implementation = "lua",
         },
       }
+
+      require("user.config.plugins.blink_menu_cursor").apply()
     end,
   },
 }
