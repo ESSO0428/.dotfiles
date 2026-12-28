@@ -28,7 +28,8 @@
   },
   "enabledPlugins": {
     "cc-split-diff-view@neteye-platform": true,
-    "claude-code-mermaid@claude-code-mermaid": true
+    "claude-code-mermaid@claude-code-mermaid": true,
+    "flightdeck@claude-flightdeck": true
   },
   "extraKnownMarketplaces": {
     "neteye-platform": {
@@ -41,6 +42,12 @@
       "source": {
         "source": "github",
         "repo": "gecm0/claude-code-mermaid"
+      }
+    },
+    "claude-flightdeck": {
+      "source": {
+        "source": "github",
+        "repo": "scasella/claude-flightdeck"
       }
     }
   },
